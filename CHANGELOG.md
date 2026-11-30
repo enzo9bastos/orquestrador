@@ -4,6 +4,16 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.24.0 (2026-11-30)
+
+- Messages to another computer: before approving, you can edit what goes out. The text shows for reading; "Edit"
+  opens it for changes, "Send to …" sends it (with the same checks for passwords, keys and size), and "Don't send"
+  opens a box for an optional reason, the button reading "Don't send, no reason" until you write one. The orchestrator is told when you edited the message. Same in the
+  conversation, the Messages tab and the desktop helper.
+- Meeting mode: meetings ended one after another now become notes one at a time, in order (before, a second meeting
+  could jump ahead of part of the first). While a meeting records, the top bar also shows the previous one being
+  transcribed, and how many are waiting; the helper's "Building the note" window shows the queue too.
+
 ## 0.23.0 (2026-11-27)
 
 - Conversation: the ✎ on a sent message now edits it in place. The bubble turns into an editor with the message's
