@@ -2204,3 +2204,8 @@ button.arquivo-msg:hover, button.arquivo-msg:focus-visible { border-color: var(-
 .reuniao-barra .rb-roda { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--fg-3); border-top-color: transparent; animation: rb-gira 1s linear infinite; }
 @keyframes rb-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .reuniao-barra .rb-roda { animation: none; } }
+.aprovacao-recado .recado-leitura { white-space: pre-wrap; padding: 8px 10px; border-left: 3px solid var(--borda-forte); color: var(--fg); margin: 4px 0 2px; }
+.aprovacao-recado .recado-leitura[hidden], .aprovacao-recado .texto-aprovacao-editavel[hidden], .aprovacao-recado .aprovacao-acoes[hidden], .aprovacao-recado .nao-enviar-painel[hidden] { display: none; }
+.aprovacao-recado .nao-enviar-painel { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.aprovacao-recado .nao-enviar-painel .acoes { display: flex; gap: 8px; justify-content: flex-end; }
+.aprovacao-recado .nao-enviar-painel textarea { width: 100%; resize: vertical; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--borda-forte); background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }

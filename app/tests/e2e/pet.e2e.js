@@ -153,11 +153,18 @@ test('ajudante fora do app: o bichinho traz a aprovação', { skip: !process.env
       item: { tipo: 'aprovacao', recado: 'e9', canal: true, quem: 'Bruno', titulo: 'Deploy', texto: 'pode ser às 17h', motivo: 'vai sair deste computador; decisão: espera você aprovar' } });
     assert.strictEqual((await estado()).especie, 'gatinho', 'o bichinho de sempre');
     for (let i = 0; i < 80 && !(await js("!document.getElementById('pergunta').hidden")); i++) await new Promise((x) => setTimeout(x, 100));
-    assert.match(await js("document.getElementById('pg-corpo').innerText"), /Recado para Bruno — Deploy[\s\S]*Confira e, se quiser, edite antes de enviar\.[\s\S]*espera você aprovar/);
-    // Desde 30/11: o recado vem num campo editável; "Enviar" manda o que estiver ali.
+    assert.match(await js("document.getElementById('pg-corpo').innerText"), /Recado para Bruno — Deploy[\s\S]*pode ser às 17h[\s\S]*espera você aprovar/);
+    // Desde 30/11: o texto para ler; "Editar" libera o campo; "Não enviar" abre o porquê.
+    const botoes = () => js("[...document.querySelectorAll('#pg-acoes [data-pg]')].map((b) => b.textContent)");
+    assert.deepStrictEqual(await botoes(), ['Abrir no app', 'Editar', 'Não enviar', 'Enviar']);
+    assert.strictEqual(await js("!!document.getElementById('pg-texto')"), false);
+    await js("document.querySelector('[data-pg=nao]').click()");
+    assert.deepStrictEqual(await botoes(), ['Cancelar', 'Não enviar, sem motivo']);
+    await js("document.querySelector('[data-pg=\"cancelar-nao\"]').click()");
+    await js("document.querySelector('[data-pg=editar]').click()");
     assert.strictEqual(await js("document.getElementById('pg-texto').value"), 'pode ser às 17h');
-    assert.deepStrictEqual(await js("[...document.querySelectorAll('#pg-acoes [data-pg]')].map((b) => b.textContent)"), ['Abrir no app', 'Não enviar', 'Enviar']);
-    await js("document.getElementById('pg-texto').value = 'pode ser às 18h'; document.querySelector('[data-pg=permitir]').click()");
+    assert.deepStrictEqual(await botoes(), ['Abrir no app', 'Desfazer edição', 'Não enviar', 'Enviar']);
+    await js("const t = document.getElementById('pg-texto'); t.value = 'pode ser às 18h'; t.dispatchEvent(new Event('input')); document.querySelector('[data-pg=permitir]').click()");
     const r = await espera((m) => m.t === 'responder');
     assert.deepStrictEqual({ id: r.id, permitir: r.permitir, texto: r.texto }, { id: 'aprovar:e9', permitir: true, texto: 'pode ser às 18h' });
   } finally { p.kill(); }

@@ -271,7 +271,8 @@ request when everything is done. Every save keeps the previous version.
 Everything that goes between the agents, the orchestrator and the orchestrators on other computers, per project:
 messages, handoffs and each project's memory. What waits for you sits on top in **To approve** — a one-off request
 that wants to write (*Approve / Deny*, with an optional note), or a message about to leave this computer, which you
-can edit before it goes (*Send to …* sends what is in the box; *Don't send* takes an optional reason). The
+can edit before it goes (*Edit* opens the text; *Send to …* sends it; *Don't send* opens a box for an optional
+reason, and the button reads *Don't send, no reason* until you write one). The
 same card shows up in the orchestrator chat, and the desktop helper brings it to you when you are away. See
 [Agent messages and project memory](#agent-messages-and-project-memory).
 

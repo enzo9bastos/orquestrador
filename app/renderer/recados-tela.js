@@ -144,6 +144,8 @@
   // redesenho da lista, que acontece sempre que chega um recado novo.
   const digitado = new Map(); // "texto:<id>" | "nota:<id>" → valor
   const valor = (chave, padrao = '') => (digitado.has(chave) ? digitado.get(chave) : padrao);
+  const editando = new Set(); // recados para fora com o texto liberado para editar ("Editar")
+  const negando = new Set(); // recados para fora com o campo do porquê aberto ("Não enviar")
   function itemRecado(r) {
     return `<li class="recado recado-${esc(r.estado)} recado-tipo-${esc(r.tipo)}" data-id="${esc(r.id)}">
       <div class="recado-topo"><span class="recado-de"${dado(r.de)}>${esc(quem(r.de))}</span><span class="recado-seta">→</span><span class="recado-para"${dado(r.para)}${r.para.caixa ? ` title="${esc(r.para.caixa)}"` : ''}>${esc(quem(r.para))}</span>
@@ -154,7 +156,7 @@
         <span class="selo recado-selo-estado">${esc(ESTADO[r.estado] || r.estado)}</span>
         <span class="recado-hora">${esc(hora(r.ts))}</span></div>
       ${r.canal && r.titulo ? `<div class="recado-titulo" data-sem-traducao><strong>${esc(r.titulo)}</strong></div>` : ''}
-      ${r.estado === 'aguardando' && r.canal ? '' : `<div class="recado-texto" data-sem-traducao>${esc(r.texto)}</div>`}
+      ${r.estado === 'aguardando' && r.canal && editando.has(r.id) ? '' : `<div class="recado-texto" data-sem-traducao>${esc(r.texto)}</div>`}
       ${blocoAnexos(r)}
       ${r.motivo ? `<div class="nota recado-motivo">${esc(r.motivo)}</div>` : ''}
       ${r.tipo === 'pedido' ? `<div class="nota recado-motivo">${r.escrever ? 'Pode escrever na pasta do projeto' : 'Só leitura'}${r.modelo ? ` · modelo ${esc(r.modelo)}` : ''}${r.nota ? ` · sua orientação: <span data-sem-traducao>${esc(r.nota)}</span>` : ''}</div>` : ''}
@@ -162,11 +164,11 @@
       ${r.tipo === 'pedido' && r.erro ? `<div class="nota recado-motivo">${esc(r.erro)}</div>` : ''}
       ${r.estado === 'segurado' ? `<button type="button" class="botao-texto" data-rc-liberar="${esc(r.id)}">${r.para.tipo === 'orquestrador' ? 'Liberar para o orquestrador' : 'Liberar para o agente'}</button>` : ''}
       ${r.estado === 'aguardando' && r.canal ? `<div class="pedido-decidir aprovacao-recado">
-        <p class="nota">Confira e, se quiser, edite antes de enviar. Sai o que estiver aqui.</p>
-        <textarea class="campo-config texto-aprovacao-editavel" rows="5" maxlength="20000" data-rc-texto="${esc(r.id)}" aria-label="Texto do recado" data-sem-traducao>${esc(valor(`texto:${r.id}`, r.texto))}</textarea>
-        <div class="acoes"><button type="button" class="botao primario" data-rc-decidir="${esc(r.id)}" data-aprovar="1"><span>Enviar para</span> <span data-sem-traducao>${esc(r.para.nome || '')}</span></button>
-        <button type="button" class="botao secundario" data-rc-decidir="${esc(r.id)}" data-aprovar="0">Não enviar</button></div>
-        <textarea class="campo-config" rows="1" maxlength="2000" data-rc-nota="${esc(r.id)}" placeholder="Motivo, se não for enviar (opcional): vai para o orquestrador" aria-label="Motivo, se não for enviar (opcional)">${esc(valor(`nota:${r.id}`))}</textarea></div>`
+        ${editando.has(r.id) ? `<textarea class="campo-config texto-aprovacao-editavel" rows="5" maxlength="20000" data-rc-texto="${esc(r.id)}" aria-label="Texto do recado" data-sem-traducao>${esc(valor(`texto:${r.id}`, r.texto))}</textarea>` : ''}
+        ${negando.has(r.id) ? `<div class="nao-enviar-painel"><textarea class="campo-config" rows="2" maxlength="2000" data-rc-nota="${esc(r.id)}" placeholder="Por que não enviar? (opcional): vai para o orquestrador" aria-label="Por que não enviar? (opcional)">${esc(valor(`nota:${r.id}`))}</textarea>
+          <div class="acoes"><button type="button" class="botao-texto" data-rc-cancelar-nao="${esc(r.id)}">Cancelar</button><button type="button" class="botao perigo" data-rc-decidir="${esc(r.id)}" data-aprovar="0">${valor(`nota:${r.id}`).trim() ? 'Não enviar' : 'Não enviar, sem motivo'}</button></div></div>`
+    : `<div class="acoes"><button type="button" class="botao secundario" data-rc-editar="${esc(r.id)}">${editando.has(r.id) ? 'Desfazer edição' : 'Editar'}</button><button type="button" class="botao primario" data-rc-decidir="${esc(r.id)}" data-aprovar="1"><span>Enviar para</span> <span data-sem-traducao>${esc(r.para.nome || '')}</span></button>
+          <button type="button" class="botao secundario" data-rc-nao="${esc(r.id)}">Não enviar</button></div>`}</div>`
     : r.estado === 'aguardando' ? `<div class="pedido-decidir">
         <textarea class="campo-config" rows="2" maxlength="2000" data-rc-nota="${esc(r.id)}" placeholder="Orientação ou motivo (opcional): vai junto da sua resposta" aria-label="Orientação ou motivo (opcional)">${esc(valor(`nota:${r.id}`))}</textarea>
         <div class="acoes"><button type="button" class="botao secundario" data-rc-decidir="${esc(r.id)}" data-aprovar="0">Negar</button>
@@ -227,17 +229,30 @@
     if (p) { filtro = p.dataset.rcProjeto; desenhar(); return; }
     const a = ev.target.closest('[data-rc-aba]');
     if (a) { vista = a.dataset.rcAba; desenhar(); return; }
+    const ed = ev.target.closest('[data-rc-editar]');
+    if (ed) {
+      const id = ed.dataset.rcEditar;
+      if (editando.has(id)) { editando.delete(id); digitado.delete(`texto:${id}`); } else editando.add(id);
+      desenhar();
+      const t = document.querySelector(`[data-rc-texto="${CSS.escape(id)}"]`);
+      if (t) t.focus();
+      return;
+    }
+    const nao = ev.target.closest('[data-rc-nao]');
+    if (nao) { negando.add(nao.dataset.rcNao); desenhar(); const n = document.querySelector(`[data-rc-nota="${CSS.escape(nao.dataset.rcNao)}"]`); if (n) n.focus(); return; }
+    const can = ev.target.closest('[data-rc-cancelar-nao]');
+    if (can) { negando.delete(can.dataset.rcCancelarNao); desenhar(); return; }
     const d = ev.target.closest('[data-rc-decidir]');
     if (d) {
       const id = d.dataset.rcDecidir;
       const campo = document.querySelector(`[data-rc-nota="${CSS.escape(id)}"]`);
-      const texto = document.querySelector(`[data-rc-texto="${CSS.escape(id)}"]`);
+      const texto = editando.has(id) ? document.querySelector(`[data-rc-texto="${CSS.escape(id)}"]`) : null; // só vai texto se a pessoa editou
       const aprovar = d.dataset.aprovar === '1';
       if (aprovar && texto && !texto.value.trim()) { d.closest('.pedido-decidir').insertAdjacentHTML('beforeend', '<p class="nota recado-motivo">O recado ficou vazio: escreva o que vai sair, ou use “Não enviar”.</p>'); return; }
       d.disabled = true;
       const r = await R.decidir(id, aprovar, campo ? campo.value : '', aprovar && texto ? texto.value : undefined);
       if (r && r.erro) { d.disabled = false; d.textContent = r.erro; return; }
-      digitado.delete(`texto:${id}`); digitado.delete(`nota:${id}`);
+      digitado.delete(`texto:${id}`); digitado.delete(`nota:${id}`); editando.delete(id); negando.delete(id);
       await carregar();
       return;
     }
@@ -276,7 +291,11 @@
   $('aba-recados').addEventListener('input', (ev) => {
     const t = ev.target.closest('[data-rc-texto]'), n = ev.target.closest('[data-rc-nota]');
     if (t) digitado.set(`texto:${t.dataset.rcTexto}`, t.value);
-    if (n) digitado.set(`nota:${n.dataset.rcNota}`, n.value);
+    if (n) {
+      digitado.set(`nota:${n.dataset.rcNota}`, n.value);
+      const b = n.closest('.nao-enviar-painel') && n.closest('.nao-enviar-painel').querySelector('[data-aprovar="0"]');
+      if (b) b.textContent = n.value.trim() ? 'Não enviar' : 'Não enviar, sem motivo';
+    }
   });
   document.querySelector('[data-aba="aba-recados"]').addEventListener('click', () => carregar());
   R.aoMudar((l) => { recados = l; Promise.all([R.projetos(), R.vezes ? R.vezes() : []]).then(([p, v]) => { projetos = p; vezes = v; desenhar(); }); });

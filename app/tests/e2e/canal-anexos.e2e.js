@@ -253,6 +253,6 @@ test('balão do bichinho: miniatura, aviso e Aprovar; imagem sem miniatura não 
   // Miniatura que não pôde ser montada: sem Aprovar, com o aviso para abrir a aba Recados.
   manda({ t: 'pendencia', texto: 'Recado para Bruno espera você aprovar', total: 1, id: 'aprovar:e8', item: item([{ nome: 'quebrada.png', tipo: 'png', bytes: 50, imagem: true, dataUrl: null }]) });
   await ate("!!document.querySelector('#pg-corpo .aj-erro')");
-  assert.deepStrictEqual(await js("({ erro: document.querySelector('#pg-corpo .aj-erro').innerText, aprovar: !!document.querySelector('[data-pg=permitir]'), negar: !!document.querySelector('[data-pg=negar]') })"),
-    { erro: 'Abra na aba Recados para ver a imagem antes de aprovar.', aprovar: false, negar: true });
+  assert.deepStrictEqual(await js("({ erro: document.querySelector('#pg-corpo .aj-erro').innerText, aprovar: !!document.querySelector('[data-pg=permitir]'), negar: !!document.querySelector('[data-pg=nao]') })"),
+    { erro: 'Abra na aba Recados para ver a imagem antes de aprovar.', aprovar: false, negar: true }, 'sem Enviar, mas "Não enviar" continua (desde 30/11 ele abre o porquê antes)');
 });

@@ -275,8 +275,8 @@ termina. Cada gravação guarda a versão anterior.
 Tudo o que passa entre os agentes, o orquestrador e os orquestradores de outros computadores, por projeto: recados,
 vezes passadas e a memória de cada projeto. O que espera você fica em cima, em **Para aprovar** — um pedido avulso
 que quer gravar (*Aprovar / Negar*, com uma orientação opcional), ou um recado prestes a sair deste computador, que
-dá para editar antes de sair (*Enviar para …* manda o que estiver no campo; *Não enviar* aceita um motivo
-opcional) —. O mesmo cartão aparece na conversa do orquestrador, e o ajudante do desktop traz até você quando você está longe. Veja
+dá para editar antes de sair (*Editar* libera o texto; *Enviar para …* manda; *Não enviar* abre um campo para o
+motivo opcional, e o botão diz *Não enviar, sem motivo* até você escrever um) —. O mesmo cartão aparece na conversa do orquestrador, e o ajudante do desktop traz até você quando você está longe. Veja
 [Recados dos agentes e memória do projeto](#recados-dos-agentes-e-memória-do-projeto).
 
 ### 🖥️ Terminais

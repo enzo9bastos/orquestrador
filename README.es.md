@@ -284,8 +284,8 @@ trabajo y cierra el request cuando todo está hecho. Cada guardado conserva la v
 Todo lo que pasa entre los agentes, el orquestador y los orquestadores de otras computadoras, por proyecto:
 mensajes, relevos (*handoffs*) y la memoria de cada proyecto. Lo que te espera queda arriba, en **To approve** — un
 pedido suelto que quiere escribir (*Approve / Deny*, con una orientación opcional), o un mensaje a punto de salir de
-esta computadora, que se puede editar antes de salir (*Send to …* manda lo que esté en el campo; *Don't send*
-acepta un motivo opcional) —. La misma tarjeta aparece en la conversación del orquestador, y el ayudante del escritorio te la
+esta computadora, que se puede editar antes de salir (*Edit* abre el texto; *Send to …* lo manda; *Don't send* abre
+un campo para el motivo opcional, y el botón dice *Don't send, no reason* hasta que escribas uno) —. La misma tarjeta aparece en la conversación del orquestador, y el ayudante del escritorio te la
 lleva cuando no estás mirando. Ver [Mensajes de los agentes y memoria del proyecto](#mensajes-de-los-agentes-y-memoria-del-proyecto).
 
 ### 🖥️ Terminals

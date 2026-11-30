@@ -3135,22 +3135,41 @@
     // alterar a mensagem enviada seria top"): o que vai sair fica num campo editável; "Enviar" manda
     // o que estiver ali, "Não enviar" é separado, com o motivo opcional que vai ao orquestrador.
     if (r.canal) {
+      // Desenho pedido em 30/11: o texto aparece só para ler; "Editar" libera o mesmo campo; "Não
+      // enviar" abre embaixo o campo do porquê e vira "Não enviar, sem motivo" (com motivo escrito,
+      // "Não enviar"); "Cancelar" fecha.
       el.classList.add('aprovacao-recado');
       el.innerHTML = `<fieldset class="pergunta" data-multi="0">
           <legend><span class="etiqueta">Aprovar</span><span><span>Recado para</span> <span data-sem-traducao>${esc(r.para.nome)}${r.titulo ? ` — ${esc(r.titulo)}` : ''}</span></span></legend>
-          <p class="nota aprovacao-dica">Confira e, se quiser, edite antes de enviar. Sai o que estiver aqui.</p>
-          <textarea class="texto-aprovacao texto-aprovacao-editavel" rows="4" maxlength="20000" aria-label="Texto do recado" data-sem-traducao></textarea>
-          <div class="acoes aprovacao-acoes"><button type="button" class="botao primario" data-decidir="1"><span>Enviar para</span> <span data-sem-traducao>${esc(r.para.nome)}</span></button><button type="button" class="botao secundario" data-decidir="0">Não enviar</button></div>
-          <textarea class="motivo-aprovacao" rows="1" maxlength="2000" placeholder="Motivo, se não for enviar (opcional): vai para o orquestrador"></textarea>
+          <div class="texto-aprovacao recado-leitura" data-sem-traducao>${esc(r.texto)}</div>
+          <textarea class="texto-aprovacao-editavel" rows="4" maxlength="20000" aria-label="Texto do recado" data-sem-traducao hidden></textarea>
+          <div class="acoes aprovacao-acoes"><button type="button" class="botao secundario" data-editar-recado>Editar</button><button type="button" class="botao primario" data-decidir="1"><span>Enviar para</span> <span data-sem-traducao>${esc(r.para.nome)}</span></button><button type="button" class="botao secundario" data-nao-enviar>Não enviar</button></div>
+          <div class="nao-enviar-painel" hidden>
+            <textarea class="motivo-aprovacao" rows="2" maxlength="2000" placeholder="Por que não enviar? (opcional): vai para o orquestrador"></textarea>
+            <div class="acoes"><button type="button" class="botao-texto" data-cancelar-nao>Cancelar</button><button type="button" class="botao perigo" data-decidir="0">Não enviar, sem motivo</button></div>
+          </div>
         </fieldset>`;
       const ta = el.querySelector('.texto-aprovacao-editavel');
-      ta.value = r.texto || '';
       const altura = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 360)}px`; };
       ta.addEventListener('input', altura);
+      el.querySelector('[data-editar-recado]').addEventListener('click', (ev) => {
+        const editando = !ta.hidden;
+        ta.hidden = editando;
+        el.querySelector('.recado-leitura').hidden = !editando;
+        ev.currentTarget.textContent = editando ? 'Editar' : 'Desfazer edição';
+        if (editando) ta.value = r.texto || '';
+        else { ta.value = r.texto || ''; altura(); ta.focus(); }
+      });
+      const painel = el.querySelector('.nao-enviar-painel');
+      const botaoNao = painel.querySelector('[data-decidir="0"]');
+      const motivo = painel.querySelector('.motivo-aprovacao');
+      const rotuloNao = () => { botaoNao.textContent = motivo.value.trim() ? 'Não enviar' : 'Não enviar, sem motivo'; };
+      motivo.addEventListener('input', rotuloNao);
+      el.querySelector('[data-nao-enviar]').addEventListener('click', () => { painel.hidden = false; el.querySelector('.aprovacao-acoes').hidden = true; rotuloNao(); motivo.focus(); });
+      painel.querySelector('[data-cancelar-nao]').addEventListener('click', () => { painel.hidden = true; el.querySelector('.aprovacao-acoes').hidden = false; });
       if (r.anexos && r.anexos.length) anexosNoCartao(el, r);
       grupo = null;
       caixa.append(el);
-      altura();
       rolar();
       return;
     }
@@ -3212,13 +3231,15 @@
   }
   async function decidirAprovacao(c, aprovar) {
     c.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-    const editavel = c.querySelector('.texto-aprovacao-editavel');
+    const editavelEl = c.querySelector('.texto-aprovacao-editavel');
+    const editavel = editavelEl && !editavelEl.hidden ? editavelEl : null; // só manda texto se a pessoa editou
+    const recadoFora = !!editavelEl;
     if (aprovar && editavel && !editavel.value.trim()) { c.querySelector('fieldset').insertAdjacentHTML('beforeend', '<span class="nota">O recado ficou vazio: escreva o que vai sair, ou use “Não enviar”.</span>'); c.querySelectorAll('button').forEach((x) => { x.disabled = false; }); return; }
     const nota = (c.querySelector('.motivo-aprovacao') || c.querySelector('textarea.outra') || { value: '' }).value;
     const r = await R.decidir(c.dataset.aprovacao, aprovar, nota, aprovar && editavel ? editavel.value : undefined);
     if (r && r.erro) { c.querySelectorAll('button').forEach((x) => { x.disabled = false; }); c.querySelector('fieldset').insertAdjacentHTML('beforeend', `<span class="nota">${esc(r.erro)}</span>`); return; }
     aguardando = aguardando.filter((x) => x.id !== c.dataset.aprovacao);
-    fecharPedido(c, editavel ? (aprovar ? 'Enviado' : 'Não enviado') : (aprovar ? 'Aprovado' : 'Negado'));
+    fecharPedido(c, recadoFora ? (aprovar ? 'Enviado' : 'Não enviado') : (aprovar ? 'Aprovado' : 'Negado'));
   }
   if (R) { R.aoMudar((l) => carregarAprovacoes(l)); carregarAprovacoes(); }
 

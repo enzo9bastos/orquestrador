@@ -41,31 +41,53 @@ test('canal entre orquestradores', async (t) => {
   });
 
   // Pedido de 2026-11-13: o que espera aprovação aparece também na conversa do orquestrador.
-  // Desde 30/11 ("se aquele campo virasse base para alterar a mensagem enviada seria top"): o
-  // recado para fora vem num campo editável, com "Enviar para …" e "Não enviar" separados; o motivo
-  // só serve ao "Não enviar". Antes eram opções de pergunta e um campo "Outra resposta" que, escrito,
-  // não fazia nada (e não mudava o que saía).
-  await t.test('na conversa do orquestrador, o recado vem editável, com Enviar e Não enviar', async () => {
+  // Desde 30/11 (pedido de quem usa o app, desenhado pelo usuário): o texto aparece para ler;
+  // "Editar" libera o campo; "Enviar para …" manda; "Não enviar" abre o porquê embaixo e vira
+  // "Não enviar, sem motivo" (com motivo escrito, "Não enviar"); "Cancelar" fecha.
+  const C2 = "document.querySelector('#mensagens .cartao-aprovacao[data-aprovacao=\"e2\"]')";
+  const C3 = "document.querySelector('#mensagens [data-aprovacao=\"e3\"]')";
+  const visiveis = (c) => app.avaliar(`[...${c}.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => b.innerText.trim())`);
+  await t.test('na conversa: o recado para ler, com Editar, Enviar para … e Não enviar', async () => {
     await app.avaliar("document.querySelector('[data-aba=\"aba-orquestrador\"]').click()");
-    await app.esperar("!!document.querySelector('#mensagens .cartao-aprovacao[data-aprovacao=\"e2\"]')", 10000);
-    const c = await app.avaliar("(() => { const x = document.querySelector('#mensagens .cartao-aprovacao[data-aprovacao=\"e2\"]'); return { titulo: x.querySelector('legend').innerText, texto: x.querySelector('.texto-aprovacao-editavel').value, botoes: [...x.querySelectorAll('[data-decidir]')].map((b) => b.innerText.trim()), outra: !!x.querySelector('textarea.outra'), opcoes: x.querySelectorAll('.opcao').length, motivo: x.querySelector('.motivo-aprovacao').placeholder }; })()");
-    assert.match(c.titulo, /Recado para Bruno — Re: Deploy/);
-    assert.match(c.texto, /pode, às 17h/);
-    assert.deepStrictEqual(c.botoes, ['Enviar para Bruno', 'Não enviar']);
-    assert.deepStrictEqual([c.outra, c.opcoes], [false, 0], 'sem "Outra resposta" e sem opções de pergunta');
-    assert.match(c.motivo, /Motivo, se não for enviar/);
-    // Não enviar no próprio cartão, com motivo: grava como na aba Recados.
-    await app.avaliar("(() => { const x = document.querySelector('#mensagens [data-aprovacao=\"e3\"]'); x.querySelector('.motivo-aprovacao').value = 'não fala por mim'; x.querySelector('[data-decidir=\"0\"]').click(); })()");
-    await app.esperar("document.querySelector('#mensagens [data-aprovacao=\"e3\"]').classList.contains('respondido')", 10000);
-    assert.match(await app.avaliar("document.querySelector('#mensagens [data-aprovacao=\"e3\"]').textContent"), /Não enviado/);
+    await app.esperar(`!!${C2}`, 10000);
+    assert.match(await app.avaliar(`${C2}.querySelector('legend').innerText`), /Recado para Bruno — Re: Deploy/);
+    assert.match(await app.avaliar(`${C2}.querySelector('.recado-leitura').textContent`), /pode, às 17h/);
+    assert.strictEqual(await app.avaliar(`${C2}.querySelector('.texto-aprovacao-editavel').getClientRects().length`), 0, 'o texto não começa editável');
+    assert.deepStrictEqual(await visiveis(C2), ['Editar', 'Enviar para Bruno', 'Não enviar']);
+    assert.strictEqual(await app.avaliar(`!!${C2}.querySelector('textarea.outra')`), false, 'sem "Outra resposta"');
+  });
+
+  await t.test('Editar libera o mesmo campo; Desfazer edição volta ao texto proposto', async () => {
+    await app.avaliar(`${C2}.querySelector('[data-editar-recado]').click()`);
+    assert.strictEqual(await app.avaliar(`${C2}.querySelector('.texto-aprovacao-editavel').value`), 'pode, às 17h');
+    assert.deepStrictEqual(await visiveis(C2), ['Desfazer edição', 'Enviar para Bruno', 'Não enviar']);
+    await app.avaliar(`${C2}.querySelector('.texto-aprovacao-editavel').value = 'mudei'; ${C2}.querySelector('[data-editar-recado]').click()`);
+    assert.strictEqual(await app.avaliar(`${C2}.querySelector('.texto-aprovacao-editavel').getClientRects().length`), 0);
+    assert.match(await app.avaliar(`${C2}.querySelector('.recado-leitura').textContent`), /pode, às 17h/);
+  });
+
+  await t.test('Não enviar abre o porquê; sem motivo o botão diz "sem motivo"; Cancelar fecha; com motivo, grava', async () => {
+    await app.avaliar(`${C3}.querySelector('[data-nao-enviar]').click()`);
+    assert.deepStrictEqual(await visiveis(C3), ['Cancelar', 'Não enviar, sem motivo']);
+    await app.avaliar(`${C3}.querySelector('[data-cancelar-nao]').click()`);
+    assert.deepStrictEqual(await visiveis(C3), ['Editar', 'Enviar para Bruno', 'Não enviar'], 'Cancelar volta como estava');
+    await app.avaliar(`${C3}.querySelector('[data-nao-enviar]').click()`);
+    await app.avaliar(`(() => { const m = ${C3}.querySelector('.motivo-aprovacao'); m.value = 'não fala por mim'; m.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    assert.deepStrictEqual(await visiveis(C3), ['Cancelar', 'Não enviar']);
+    await app.avaliar(`${C3}.querySelector('[data-decidir="0"]').click()`);
+    await app.esperar(`${C3}.classList.contains('respondido')`, 10000);
+    assert.match(await app.avaliar(`${C3}.textContent`), /Não enviado/);
     assert.match(app.ler('.local/share/orq-app/recados/recados.jsonl'), /"id":"e3","mudanca":\{"estado":"negado","motivo":null,"nota":"não fala por mim"/);
     await app.avaliar("document.querySelector('[data-aba=\"aba-recados\"]').click()");
   });
 
-  await t.test('aba Recados: editar o texto e enviar manda o texto editado; o orquestrador fica sabendo; o cartão sai da conversa', async () => {
-    await app.esperar("!!document.querySelector('[data-rc-texto=\"e2\"]')", 10000);
-    assert.match(await app.avaliar("document.querySelector('[data-rc-texto=\"e2\"]').value"), /pode, às 17h/);
-    assert.strictEqual(await app.avaliar("!!document.querySelector('[data-id=\"e2\"] .recado-texto')"), false, 'o texto aparece uma vez só, no campo');
+  await t.test('aba Recados: Editar, mudar o texto e enviar manda o editado; o orquestrador fica sabendo; o cartão sai da conversa', async () => {
+    await app.esperar("!!document.querySelector('[data-rc-editar=\"e2\"]')", 10000);
+    assert.match(await app.avaliar("document.querySelector('[data-id=\"e2\"] .recado-texto').textContent"), /pode, às 17h/);
+    assert.strictEqual(await app.avaliar("!!document.querySelector('[data-rc-texto=\"e2\"]')"), false, 'para ler, até apertar Editar');
+    await app.avaliar("document.querySelector('[data-rc-editar=\"e2\"]').click()");
+    await app.esperar("!!document.querySelector('[data-rc-texto=\"e2\"]')");
+    assert.strictEqual(await app.avaliar("!!document.querySelector('[data-id=\"e2\"] .recado-texto')"), false, 'editando, o texto aparece uma vez só, no campo');
     await app.avaliar("(() => { const t = document.querySelector('[data-rc-texto=\"e2\"]'); t.value = 'pode, às 18h (mudou o horário)'; t.dispatchEvent(new Event('input', { bubbles: true })); })()");
     await app.avaliar("document.querySelector('[data-rc-decidir=\"e2\"][data-aprovar=\"1\"]').click()");
     await app.esperar("!document.querySelector('[data-rc-decidir=\"e2\"]')");
@@ -106,9 +128,10 @@ test('canal entre orquestradores: o cartão de aprovação em inglês', async (t
   await app.esperar("window.orqI18n && window.orqI18n.idioma() === 'en'", 15000);
   await app.esperar("!!document.querySelector('#mensagens .cartao-aprovacao[data-aprovacao=\"e2\"] legend')", 15000);
   await app.esperar("/Message to Bruno — Re: Deploy/.test(document.querySelector('#mensagens [data-aprovacao=\"e2\"] legend').textContent)", 10000);
-  assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#mensagens [data-aprovacao=\"e2\"] [data-decidir]')].map((o) => o.innerText.trim())"), ['Send to Bruno', "Don't send"]);
-  assert.match(await app.avaliar("document.querySelector('#mensagens [data-aprovacao=\"e2\"] .aprovacao-dica').textContent"), /^Check it and, if you want, edit it before sending\. What is here is what goes out\.$/);
-  assert.match(await app.avaliar("document.querySelector('#mensagens [data-aprovacao=\"e2\"] .motivo-aprovacao').placeholder"), /^Reason, if you don't send it/);
+  assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#mensagens [data-aprovacao=\"e2\"] button')].filter((b) => b.getClientRects().length).map((o) => o.innerText.trim())"), ['Edit', 'Send to Bruno', "Don't send"]);
+  await app.avaliar("document.querySelector('#mensagens [data-aprovacao=\"e2\"] [data-nao-enviar]').click()");
+  assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#mensagens [data-aprovacao=\"e2\"] button')].filter((b) => b.getClientRects().length).map((o) => o.innerText.trim())"), ['Cancel', "Don't send, no reason"]);
+  assert.match(await app.avaliar("document.querySelector('#mensagens [data-aprovacao=\"e2\"] .motivo-aprovacao').placeholder"), /^Why not send it\? \(optional\)/);
   // A aba Messages também em inglês: rótulos traduzidos, nomes como estão.
   await app.avaliar("document.querySelector('[data-aba=\"aba-recados\"]').click()");
   await app.esperar("document.querySelectorAll('#recados-linha .recado').length === 1", 10000);

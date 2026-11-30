@@ -294,3 +294,4 @@ body { position: relative; font: 13px var(--sans); color: var(--fg); }
 .aj-bolha:not([hidden]) ~ .aj-pet .aj-pensa, .aj-menu:not([hidden]) ~ .aj-pet .aj-pensa, .aj-conversa:not([hidden]) ~ .aj-pet .aj-pensa { display: none; }
 @media (prefers-reduced-motion: reduce) { .aj-pensa, .aj-pensa i, .aj-pensa.flash .pn-clarao, .aj-pensa.flash .pn-fundo, .aj-pensa.flash .pn-camera, .aj-pensa.ok .pn-camera, .aj-pensa.ok .pn-certo, .aj-pensa.ok .aj-pensa-n { animation: none; } }
 .aj-recado-editavel { font: 12.5px var(--sans) !important; line-height: 1.45; min-height: 90px; max-height: 220px; resize: vertical !important; }
+#pg-acoes .botao.perigo { background: #e5484d; color: #fff; border: 0; }

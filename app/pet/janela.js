@@ -226,10 +226,20 @@
       // Recado para fora (pedido de 30/11): o que vai sair fica num campo que dá para editar;
       // "Enviar" manda o que estiver ali. O motivo só serve para o "Não enviar".
       if (it.canal) {
-        $('pg-corpo').innerHTML = `<p class="pergunta">Recado para ${esc(it.quem)}${it.titulo ? ` — ${esc(it.titulo)}` : ''}</p><p class="aj-motivo">Confira e, se quiser, edite antes de enviar.</p>
-          <textarea id="pg-texto" class="aj-recado-editavel" rows="5">${esc(it.texto)}</textarea>${it.motivo ? `<p class="aj-motivo">${esc(it.motivo)}</p>` : ''}${anexos.html}
-          <textarea id="pg-nota" rows="1" placeholder="Motivo, se não for enviar (opcional)"></textarea>${erro ? `<p class="aj-erro">${esc(erro)}</p>` : ''}`;
-        $('pg-acoes').innerHTML = '<button type="button" class="botao-texto" data-pg="app">Abrir no app</button><button type="button" class="botao-texto" data-pg="negar">Não enviar</button>' + (anexos.semMiniatura ? '' : '<button type="button" class="botao primario" data-pg="permitir">Enviar</button>');
+        // Como na conversa (30/11): o texto para ler; "Editar" libera o campo; "Não enviar" abre o
+        // porquê e vira "Não enviar, sem motivo" (com motivo, "Não enviar"); "Cancelar" fecha.
+        const texto = pg.textoEditado != null ? pg.textoEditado : it.texto;
+        const nota = pg.nota || '';
+        $('pg-corpo').innerHTML = `<p class="pergunta">Recado para ${esc(it.quem)}${it.titulo ? ` — ${esc(it.titulo)}` : ''}</p>
+          ${pg.editando ? `<textarea id="pg-texto" class="aj-recado-editavel" rows="5">${esc(texto)}</textarea>` : `<pre class="aj-comando aj-recado">${esc(it.texto)}</pre>`}${it.motivo ? `<p class="aj-motivo">${esc(it.motivo)}</p>` : ''}${anexos.html}
+          ${pg.negando ? `<textarea id="pg-nota" rows="2" placeholder="Por que não enviar? (opcional)">${esc(nota)}</textarea>` : ''}${erro ? `<p class="aj-erro">${esc(erro)}</p>` : ''}`;
+        $('pg-acoes').innerHTML = pg.negando
+          ? `<button type="button" class="botao-texto" data-pg="cancelar-nao">Cancelar</button><button type="button" class="botao perigo" data-pg="negar">${nota.trim() ? 'Não enviar' : 'Não enviar, sem motivo'}</button>`
+          : `<button type="button" class="botao-texto" data-pg="app">Abrir no app</button><button type="button" class="botao-texto" data-pg="editar">${pg.editando ? 'Desfazer edição' : 'Editar'}</button><button type="button" class="botao-texto" data-pg="nao">Não enviar</button>${anexos.semMiniatura ? '' : '<button type="button" class="botao primario" data-pg="permitir">Enviar</button>'}`;
+        const n = $('pg-nota');
+        if (n) n.addEventListener('input', () => { pg.nota = n.value; const b = document.querySelector('#pg-acoes [data-pg="negar"]'); if (b) b.textContent = n.value.trim() ? 'Não enviar' : 'Não enviar, sem motivo'; });
+        const t = $('pg-texto');
+        if (t) t.addEventListener('input', () => { pg.textoEditado = t.value; });
       } else {
         $('pg-corpo').innerHTML = `<p class="pergunta">Pedido ao ${esc(it.quem)}</p>${it.titulo ? `<p><strong>${esc(it.titulo)}</strong></p>` : ''}<pre class="aj-comando aj-recado">${esc(it.texto)}</pre>${it.motivo ? `<p class="aj-motivo">${esc(it.motivo)}</p>` : ''}${anexos.html}
           <textarea id="pg-nota" rows="2" placeholder="Orientação ou motivo (opcional)"></textarea>${erro ? `<p class="aj-erro">${esc(erro)}</p>` : ''}`;
@@ -281,7 +291,10 @@
     // Volta uma pergunta: as respostas já dadas ficam guardadas e aparecem marcadas.
     if (a === 'voltar') { if (pg.i > 0 && !pg.enviando) { pg.i--; pg.marcadas = new Set(); desenharPergunta(); } return; }
     if (a === 'app') A.enviar({ t: 'abrirApp', conversa: alvoPendencia });
-    else if (a === 'permitir' || a === 'negar') enviarResposta({ permitir: a === 'permitir', ...($('pg-nota') ? { nota: $('pg-nota').value.trim() } : {}), ...(a === 'permitir' && $('pg-texto') ? { texto: $('pg-texto').value } : {}) });
+    else if (a === 'editar') { pg.editando = !pg.editando; if (!pg.editando) pg.textoEditado = null; desenharPergunta(); if ($('pg-texto')) $('pg-texto').focus(); }
+    else if (a === 'nao') { pg.negando = true; desenharPergunta(); if ($('pg-nota')) $('pg-nota').focus(); }
+    else if (a === 'cancelar-nao') { pg.negando = false; desenharPergunta(); }
+    else if (a === 'permitir' || a === 'negar') enviarResposta({ permitir: a === 'permitir', ...($('pg-nota') ? { nota: $('pg-nota').value.trim() } : {}), ...(a === 'permitir' && pg.editando && $('pg-texto') ? { texto: $('pg-texto').value } : {}) });
     else if (a === 'confirmar') {
       const outra = $('pg-outra')?.value.trim();
       const r = outra || [...pg.marcadas].join(', ');

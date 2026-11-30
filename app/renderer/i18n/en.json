@@ -2230,7 +2230,11 @@
     "Na fila, esperando a vez…": "Waiting its turn…",
     "Na fila: 1 reunião, começa quando esta terminar": "Waiting: 1 meeting, starts when this one ends",
     "Na fila": "Waiting",
-    "reunião das": "meeting at"
+    "reunião das": "meeting at",
+    "Desfazer edição": "Undo edit",
+    "Por que não enviar? (opcional): vai para o orquestrador": "Why not send it? (optional): goes to the orchestrator",
+    "Por que não enviar? (opcional)": "Why not send it? (optional)",
+    "Não enviar, sem motivo": "Don't send, no reason"
   },
   "padroes": [
     [
