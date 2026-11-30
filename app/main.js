@@ -846,7 +846,7 @@ function cicloAvulsos() {
   }
 }
 setInterval(cicloAvulsos, 3000);
-ipcMain.handle('recados:decidir', (_e, id, aprovar, nota) => { try { recados.decidir(id, !!aprovar, nota); cicloRecados(); cicloCanal(); return { ok: true }; } catch (e) { return { erro: e.message }; } });
+ipcMain.handle('recados:decidir', (_e, id, aprovar, nota, texto) => { try { recados.decidir(id, !!aprovar, nota, typeof texto === 'string' ? texto : null); cicloRecados(); cicloCanal(); return { ok: true }; } catch (e) { return { erro: e.message }; } });
 
 // --- canal entre orquestradores de computadores diferentes (canal.js) ---------
 // A cada 3 s: (re)liga a escuta quando a configuração muda e publica o que o
@@ -1151,9 +1151,9 @@ app.whenReady().then(() => {
   });
   criarJanela();
   ajudante.ligar({ janela: () => janela, presenca: () => require('./janelas').estado([process.pid]),
-    decidir: (id, aprovar, nota) => {
+    decidir: (id, aprovar, nota, texto) => {
       // Com anexo, recados.decidir confere o hash da cópia aprovada (erro = não aprova).
-      recados.decidir(id, aprovar, nota); cicloRecados(); cicloCanal(); return true;
+      recados.decidir(id, aprovar, nota, typeof texto === 'string' ? texto : null); cicloRecados(); cicloCanal(); return true;
     }, conversa, responderAgente: coletor.responder, enviarTela: (canal, dado) => enviar(canal, dado), bin: path.join(__dirname, 'bin', 'orq-pet') });
   // Modo reunião (plano de voz): grava, tira prints, monta a nota. A tela e o bichinho pedem as ações.
   reuniaoApp = require('./reuniao-ligacao').ligar({

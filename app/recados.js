@@ -572,16 +572,30 @@ function avisarOrquestradorDoEnvio(r, texto, tipo) {
   acrescentar({ id: novoId(), ts: Date.now(), canal: true, de: { tipo: 'usuario', nome: 'Usuário' }, para: { tipo: 'orquestrador' },
     tipo, texto, estado: 'novo', motivo: null, envio: r.id, paraNome: r.para.nome });
 }
-function decidirExterno(id, aprovar, nota = '') {
+// textoNovo (pedido de 30/11): a pessoa pode editar o recado antes de deixar sair; sai o texto
+// editado, com a mesma conferência de antes (tamanho, senha, chave ou token), e o orquestrador fica
+// sabendo como saiu. Sem edição, sai o que o orquestrador propôs, como sempre.
+function decidirExterno(id, aprovar, nota = '', textoNovo = null) {
   const r = externoPorId(id);
   if (!r) throw new Error('recado não encontrado');
   if (r.estado !== 'aguardando') throw new Error('este recado não está esperando você');
   const n = String(nota || '').trim().slice(0, 2000) || null;
+  let edicao = null;
+  if (aprovar && typeof textoNovo === 'string' && textoNovo.trim() && textoNovo.trim() !== String(r.texto || '').trim()) {
+    const t = textoNovo.trim();
+    const p = require('./canal').problemaDoTexto(t);
+    if (p) throw new Error(p);
+    edicao = { texto: t, textoOriginal: r.texto, editadoPeloUsuario: true };
+  }
   // Com anexo: a cópia tem de ser a mesma que a tela mostrou (vale na aba Recados, no balão e na conversa).
   if (aprovar && r.anexos && r.anexos.length) {
     for (const x of r.anexos) { const c = canalAnexo.conferirCopia(x); if (c.erro) throw new Error(c.erro); }
   }
-  if (aprovar) { mudar(id, { estado: 'na-fila', motivo: null, nota: n, ...(r.anexos && r.anexos.length ? { aprovadoPorUsuario: true } : {}) }); return; }
+  if (aprovar) {
+    mudar(id, { estado: 'na-fila', motivo: null, nota: n, ...(edicao || {}), ...(r.anexos && r.anexos.length ? { aprovadoPorUsuario: true } : {}) });
+    if (edicao) avisarOrquestradorDoEnvio(r, `O usuário EDITOU o recado para ${r.para.nome} antes de deixar sair. Saiu assim:\n«${edicao.texto.slice(0, 1500)}»\n(o que você tinha proposto: «${String(r.texto || '').slice(0, 300)}»)`, 'editado');
+    return;
+  }
   mudar(id, { estado: 'negado', motivo: null, nota: n });
   avisarOrquestradorDoEnvio(r, `O usuário NÃO deixou sair o recado para ${r.para.nome}: «${r.texto.slice(0, 300)}»${n ? `\nMotivo/orientação: ${n}` : '\n(sem motivo)'}`, 'negado');
 }
@@ -662,8 +676,8 @@ function aprovacaoRecente(agora = Date.now(), janelaMs = 10 * 60 * 1000) {
   return ler(1000).some((r) => r.estado === 'aguardando' && r.ts >= agora - janelaMs);
 }
 // Aprovar/negar o que espera o usuário: pedido avulso ou recado para fora.
-function decidir(id, aprovar, nota = '') {
-  if (externoPorId(id)) return decidirExterno(id, aprovar, nota);
+function decidir(id, aprovar, nota = '', texto = null) {
+  if (externoPorId(id)) return decidirExterno(id, aprovar, nota, texto);
   return decidirPedido(id, aprovar, nota);
 }
 

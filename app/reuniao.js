@@ -176,10 +176,22 @@ function criar({ base, gravar, capturar, transcrever, resumir = async () => null
 
   // Transcreve as trilhas, resume e escreve a nota. Serve também para retomar uma reunião que
   // ficou no meio (o app fechou): o que já foi transcrito fica guardado em reuniao.json.
-  async function processar(pasta) {
-    if (processando.has(pasta)) throw new Error('esta reunião já está sendo montada');
+  // Uma reunião por vez, inteira (pedido de 30/11: "o ideal é fazer em fila, termina a primeira e
+  // entra a segunda"). A transcrição já era uma por vez, mas por trilha: a segunda reunião podia
+  // passar na frente da trilha que faltava da primeira. Quem espera aparece como "na fila".
+  let filaNotas = Promise.resolve();
+  function processar(pasta) {
+    if (processando.has(pasta)) return Promise.reject(new Error('esta reunião já está sendo montada'));
+    if (!ler(pasta)) return Promise.reject(new Error('não achei o reuniao.json desta pasta'));
+    processando.set(pasta, { fase: 'na-fila', pct: 0 });
+    avisar();
+    const vez = filaNotas.then(() => montar(pasta));
+    filaNotas = vez.catch(() => {});
+    return vez;
+  }
+  async function montar(pasta) {
     const meta = ler(pasta);
-    if (!meta) throw new Error('não achei o reuniao.json desta pasta');
+    if (!meta) { processando.delete(pasta); avisar(); throw new Error('não achei o reuniao.json desta pasta'); }
     processando.set(pasta, { fase: 'transcrevendo', pct: 0 });
     avisar();
     try {

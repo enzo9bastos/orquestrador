@@ -14,9 +14,21 @@
   const relogio = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600); const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0'); const ss = String(s % 60).padStart(2, '0'); return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`; };
   const aviso = (t, tipo) => { if (window.orqConversa && window.orqConversa.aviso) window.orqConversa.aviso(t, tipo); };
 
+  // Gravando uma reunião logo depois de terminar outra, a anterior continua sendo montada ao mesmo
+  // tempo; a barra mostra as duas coisas (pedido de 30/11: "seria bom eu ter visual ali que ele tá
+  // transcrevendo isso e que tá gravando também").
+  const naFila = (lista) => lista.filter((x) => x.fase === 'na-fila').length;
+  const textoFila = (n) => (n ? ` · <span>${n === 1 ? '1 na fila' : `${n} na fila`}</span>` : '');
+  function processandoAoLado(lista) {
+    const p = lista.find((x) => x.fase !== 'na-fila') || lista[0];
+    const fase = p.fase === 'resumindo' ? 'Escrevendo o resumo da anterior…' : p.fase === 'na-fila' ? 'A anterior está na fila para virar nota' : `Transcrevendo a anterior ${p.pct || 0}%`;
+    const mais = textoFila(naFila(lista) - (p.fase === 'na-fila' ? 1 : 0));
+    return `<span class="rb-processando" title="A reunião anterior está virando nota ao mesmo tempo; a gravação desta não é afetada"><span class="rb-roda" aria-hidden="true"></span><span>${fase}</span>${mais}</span>`;
+  }
   function desenhar() {
     clearInterval(tRelogio);
-    const p = (e.processando || [])[0];
+    const lista = e.processando || [];
+    const p = lista.find((x) => x.fase !== 'na-fila') || lista[0];
     if (e.gravando) {
       barra.hidden = false;
       barra.className = 'reuniao-barra gravando';
@@ -25,12 +37,12 @@
         : `<span class="rb-ponto"></span><span class="rb-tempo" title="${esc(e.titulo || 'Reunião')}">Gravando <span id="rb-relogio">${relogio(Date.now() - e.inicio)}</span></span>
           <button type="button" class="botao-texto" data-rb="print" title="Print da tela agora"${e.printsLigados === false ? ' disabled' : ''}>📷 <span>${e.prints || 0}</span></button>
           <button type="button" class="botao-texto" data-rb="marcar" title="Marcar este momento como importante">★ <span>${e.marcas || 0}</span></button>
-          <button type="button" class="botao-texto rb-terminar" data-rb="terminar">Terminar</button>`;
+          <button type="button" class="botao-texto rb-terminar" data-rb="terminar">Terminar</button>${p ? processandoAoLado(e.processando) : ''}`;
       tRelogio = setInterval(() => { const r = $('rb-relogio'); if (r) r.textContent = relogio(Date.now() - e.inicio); }, 1000);
     } else if (p) {
       barra.hidden = false;
       barra.className = 'reuniao-barra montando';
-      barra.innerHTML = `<span>${p.fase === 'resumindo' ? 'Escrevendo o resumo da reunião…' : `Transcrevendo a reunião… ${p.pct || 0}%`}</span>`;
+      barra.innerHTML = `<span>${p.fase === 'resumindo' ? 'Escrevendo o resumo da reunião…' : p.fase === 'na-fila' ? 'Reunião na fila para virar nota…' : `Transcrevendo a reunião… ${p.pct || 0}%`}</span>${textoFila(naFila(lista) - (p.fase === 'na-fila' ? 1 : 0))}`;
     } else if (pronta) {
       barra.hidden = false;
       barra.className = 'reuniao-barra pronta';
@@ -199,5 +211,5 @@
   for (const el of [$('config'), $('config-sec-voz')]) if (el) obs.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   aoMudarVisibilidade();
   // comecar e pedirTerminar: o menu do bichinho de dentro do app (pet-tela.js) faz o mesmo que a paleta.
-  window.orqReuniao = { estado: () => e, desenharVoz, comecar, pedirTerminar };
+  window.orqReuniao = { estado: () => e, desenharVoz, comecar, pedirTerminar, ...(window.orq.teste ? { desenharCom: (x) => { e = x; desenhar(); } } : {}) };
 })();

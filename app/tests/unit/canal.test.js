@@ -155,6 +155,29 @@ test('canal: envio espera o usuário; negar avisa o orquestrador com o motivo; a
   assert.match(recados.ler().find((x) => x.envio === r2.id).texto, /Não consegui mandar o recado para Carla: HTTP 403/);
 });
 
+// Pedido de 30/11 (de quem usa o app): "se aquele campo virasse base para alterar a mensagem
+// enviada seria top". A pessoa edita o recado antes de deixar sair: sai o editado, com a mesma
+// conferência (senha, chave, token, tamanho), e o orquestrador fica sabendo como saiu.
+test('canal: aprovar com o texto editado manda o editado e avisa o orquestrador; segredo no editado não sai', () => {
+  const a = ajustes();
+  const r = recados.pedirExterno({ contato: a.contatos[0], texto: 'o deploy fica pra sexta', segurar: 'decisão: espera você aprovar' });
+  assert.throws(() => recados.decidir(r.id, true, '', 'o deploy fica pra sexta; a senha: Abc12345!'), /senha, chave ou token/);
+  assert.strictEqual(recados.ler().find((x) => x.id === r.id).estado, 'aguardando', 'recusado: nada muda, continua esperando');
+  recados.decidir(r.id, true, '', '  o deploy fica pra segunda, às 10h  ');
+  const depois = recados.ler().find((x) => x.id === r.id);
+  assert.deepStrictEqual([depois.estado, depois.texto, depois.textoOriginal, depois.editadoPeloUsuario], ['na-fila', 'o deploy fica pra segunda, às 10h', 'o deploy fica pra sexta', true]);
+  assert.strictEqual(recados.externosNaFila().find((x) => x.id === r.id).texto, 'o deploy fica pra segunda, às 10h', 'o que sai é o editado');
+  const aviso = recados.ler().find((x) => x.envio === r.id && x.tipo === 'editado');
+  assert.match(aviso.texto, /O usuário EDITOU o recado para Bruno antes de deixar sair\. Saiu assim:\n«o deploy fica pra segunda, às 10h»/);
+  assert.match(aviso.texto, /o que você tinha proposto: «o deploy fica pra sexta»/);
+  assert.match(recados.embrulho(aviso), /tipo="editado" canal="externo"/);
+  // Sem mudar o texto (ou só espaços): sai o proposto, sem aviso de edição.
+  const r2 = recados.pedirExterno({ contato: a.contatos[1], texto: 'oi', segurar: 'decisão: espera você aprovar' });
+  recados.decidir(r2.id, true, '', ' oi ');
+  assert.ok(!recados.ler().some((x) => x.envio === r2.id && x.tipo === 'editado'));
+  assert.strictEqual(recados.ler().find((x) => x.id === r2.id).editadoPeloUsuario, undefined);
+});
+
 test('canal: o comando do orquestrador recusa contato desconhecido e segredo; o válido espera aprovação', () => {
   const rodar = (...a) => spawnSync(process.execPath, [CLI, ...a], { env: { ...process.env, HOME: casa }, encoding: 'utf8' });
   let r = rodar('externo', 'zeca', 'oi');

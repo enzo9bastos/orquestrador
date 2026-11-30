@@ -140,6 +140,10 @@
     return `<button type="button" class="botao-texto recado-voltar" data-rc-voltar="${esc(r.id)}">Enviar mesmo assim…</button>`;
   }
   const CLASSE = { ciente: 'ciente', informacao: 'informação', pedido: 'pedido', decisao: 'decisão' };
+  // O que a pessoa digitou num recado esperando aprovação (texto editado e motivo) sobrevive ao
+  // redesenho da lista, que acontece sempre que chega um recado novo.
+  const digitado = new Map(); // "texto:<id>" | "nota:<id>" → valor
+  const valor = (chave, padrao = '') => (digitado.has(chave) ? digitado.get(chave) : padrao);
   function itemRecado(r) {
     return `<li class="recado recado-${esc(r.estado)} recado-tipo-${esc(r.tipo)}" data-id="${esc(r.id)}">
       <div class="recado-topo"><span class="recado-de"${dado(r.de)}>${esc(quem(r.de))}</span><span class="recado-seta">→</span><span class="recado-para"${dado(r.para)}${r.para.caixa ? ` title="${esc(r.para.caixa)}"` : ''}>${esc(quem(r.para))}</span>
@@ -150,15 +154,21 @@
         <span class="selo recado-selo-estado">${esc(ESTADO[r.estado] || r.estado)}</span>
         <span class="recado-hora">${esc(hora(r.ts))}</span></div>
       ${r.canal && r.titulo ? `<div class="recado-titulo" data-sem-traducao><strong>${esc(r.titulo)}</strong></div>` : ''}
-      <div class="recado-texto" data-sem-traducao>${esc(r.texto)}</div>
+      ${r.estado === 'aguardando' && r.canal ? '' : `<div class="recado-texto" data-sem-traducao>${esc(r.texto)}</div>`}
       ${blocoAnexos(r)}
       ${r.motivo ? `<div class="nota recado-motivo">${esc(r.motivo)}</div>` : ''}
       ${r.tipo === 'pedido' ? `<div class="nota recado-motivo">${r.escrever ? 'Pode escrever na pasta do projeto' : 'Só leitura'}${r.modelo ? ` · modelo ${esc(r.modelo)}` : ''}${r.nota ? ` · sua orientação: <span data-sem-traducao>${esc(r.nota)}</span>` : ''}</div>` : ''}
       ${r.tipo === 'pedido' && r.arquivos && r.arquivos.length ? `<div class="recado-texto pedido-arquivos"><strong>Arquivos:</strong> <span data-sem-traducao>${r.arquivos.map(esc).join(', ')}</span></div>` : ''}
       ${r.tipo === 'pedido' && r.erro ? `<div class="nota recado-motivo">${esc(r.erro)}</div>` : ''}
       ${r.estado === 'segurado' ? `<button type="button" class="botao-texto" data-rc-liberar="${esc(r.id)}">${r.para.tipo === 'orquestrador' ? 'Liberar para o orquestrador' : 'Liberar para o agente'}</button>` : ''}
-      ${r.estado === 'aguardando' ? `<div class="pedido-decidir">
-        <textarea class="campo-config" rows="2" maxlength="2000" data-rc-nota="${esc(r.id)}" placeholder="Orientação ou motivo (opcional): vai junto da sua resposta" aria-label="Orientação ou motivo (opcional)"></textarea>
+      ${r.estado === 'aguardando' && r.canal ? `<div class="pedido-decidir aprovacao-recado">
+        <p class="nota">Confira e, se quiser, edite antes de enviar. Sai o que estiver aqui.</p>
+        <textarea class="campo-config texto-aprovacao-editavel" rows="5" maxlength="20000" data-rc-texto="${esc(r.id)}" aria-label="Texto do recado" data-sem-traducao>${esc(valor(`texto:${r.id}`, r.texto))}</textarea>
+        <div class="acoes"><button type="button" class="botao primario" data-rc-decidir="${esc(r.id)}" data-aprovar="1"><span>Enviar para</span> <span data-sem-traducao>${esc(r.para.nome || '')}</span></button>
+        <button type="button" class="botao secundario" data-rc-decidir="${esc(r.id)}" data-aprovar="0">Não enviar</button></div>
+        <textarea class="campo-config" rows="1" maxlength="2000" data-rc-nota="${esc(r.id)}" placeholder="Motivo, se não for enviar (opcional): vai para o orquestrador" aria-label="Motivo, se não for enviar (opcional)">${esc(valor(`nota:${r.id}`))}</textarea></div>`
+    : r.estado === 'aguardando' ? `<div class="pedido-decidir">
+        <textarea class="campo-config" rows="2" maxlength="2000" data-rc-nota="${esc(r.id)}" placeholder="Orientação ou motivo (opcional): vai junto da sua resposta" aria-label="Orientação ou motivo (opcional)">${esc(valor(`nota:${r.id}`))}</textarea>
         <div class="acoes"><button type="button" class="botao secundario" data-rc-decidir="${esc(r.id)}" data-aprovar="0">Negar</button>
         <button type="button" class="botao primario" data-rc-decidir="${esc(r.id)}" data-aprovar="1">Aprovar</button></div></div>` : ''}
       ${r.semAprovacao ? '<div class="nota recado-motivo">Saiu sem aprovação, pela regra que você escolheu.</div>' : ''}
@@ -221,9 +231,13 @@
     if (d) {
       const id = d.dataset.rcDecidir;
       const campo = document.querySelector(`[data-rc-nota="${CSS.escape(id)}"]`);
+      const texto = document.querySelector(`[data-rc-texto="${CSS.escape(id)}"]`);
+      const aprovar = d.dataset.aprovar === '1';
+      if (aprovar && texto && !texto.value.trim()) { d.closest('.pedido-decidir').insertAdjacentHTML('beforeend', '<p class="nota recado-motivo">O recado ficou vazio: escreva o que vai sair, ou use “Não enviar”.</p>'); return; }
       d.disabled = true;
-      const r = await R.decidir(id, d.dataset.aprovar === '1', campo ? campo.value : '');
+      const r = await R.decidir(id, aprovar, campo ? campo.value : '', aprovar && texto ? texto.value : undefined);
       if (r && r.erro) { d.disabled = false; d.textContent = r.erro; return; }
+      digitado.delete(`texto:${id}`); digitado.delete(`nota:${id}`);
       await carregar();
       return;
     }
@@ -259,6 +273,11 @@
     }
   });
   $('filtro-memoria').addEventListener('input', () => desenharMemoria());
+  $('aba-recados').addEventListener('input', (ev) => {
+    const t = ev.target.closest('[data-rc-texto]'), n = ev.target.closest('[data-rc-nota]');
+    if (t) digitado.set(`texto:${t.dataset.rcTexto}`, t.value);
+    if (n) digitado.set(`nota:${n.dataset.rcNota}`, n.value);
+  });
   document.querySelector('[data-aba="aba-recados"]').addEventListener('click', () => carregar());
   R.aoMudar((l) => { recados = l; Promise.all([R.projetos(), R.vezes ? R.vezes() : []]).then(([p, v]) => { projetos = p; vezes = v; desenhar(); }); });
   carregar();

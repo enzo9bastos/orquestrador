@@ -120,7 +120,7 @@ function responder(m) {
   if (p && p.item && p.item.tipo === 'acao') { acoes.delete(m.id); ok = true; } // "Feito"
   else if (p && p.item) {
     try {
-      if (p.item.tipo === 'aprovacao') ok = !!ctx.decidir && ctx.decidir(p.item.recado, !!m.permitir, m.nota || '') !== false;
+      if (p.item.tipo === 'aprovacao') ok = !!ctx.decidir && ctx.decidir(p.item.recado, !!m.permitir, m.nota || '', typeof m.texto === 'string' ? m.texto : null) !== false;
       else if (p.item.tipo === 'agente') ok = ctx.responderAgente(p.item.emp, p.item.proj, p.item.id, m.permitir ? 'permitir' : 'negar');
       else if (p.item.tipo === 'pergunta') ok = ctx.conversa.responder(p.conversa, p.item.reqId, { permitir: true, respostas: m.respostas || {} });
       else ok = ctx.conversa.responder(p.conversa, p.item.reqId, { permitir: !!m.permitir });

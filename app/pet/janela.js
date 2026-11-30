@@ -223,9 +223,18 @@
       // Algo que só sai (ou só roda) com o seu sim: decide aqui mesmo.
       $('pg-passo').textContent = 'espera você aprovar';
       const anexos = blocoAnexos(it);
-      $('pg-corpo').innerHTML = `<p class="pergunta">${it.canal ? `Recado para ${esc(it.quem)}` : `Pedido ao ${esc(it.quem)}`}</p>${it.titulo ? `<p><strong>${esc(it.titulo)}</strong></p>` : ''}<pre class="aj-comando aj-recado">${esc(it.texto)}</pre>${it.motivo ? `<p class="aj-motivo">${esc(it.motivo)}</p>` : ''}${anexos.html}
-        <textarea id="pg-nota" rows="2" placeholder="Orientação ou motivo (opcional)"></textarea>${erro ? `<p class="aj-erro">${esc(erro)}</p>` : ''}`;
-      $('pg-acoes').innerHTML = '<button type="button" class="botao-texto" data-pg="app">Abrir no app</button><button type="button" class="botao-texto" data-pg="negar">Negar</button>' + (anexos.semMiniatura ? '' : '<button type="button" class="botao primario" data-pg="permitir">Aprovar</button>');
+      // Recado para fora (pedido de 30/11): o que vai sair fica num campo que dá para editar;
+      // "Enviar" manda o que estiver ali. O motivo só serve para o "Não enviar".
+      if (it.canal) {
+        $('pg-corpo').innerHTML = `<p class="pergunta">Recado para ${esc(it.quem)}${it.titulo ? ` — ${esc(it.titulo)}` : ''}</p><p class="aj-motivo">Confira e, se quiser, edite antes de enviar.</p>
+          <textarea id="pg-texto" class="aj-recado-editavel" rows="5">${esc(it.texto)}</textarea>${it.motivo ? `<p class="aj-motivo">${esc(it.motivo)}</p>` : ''}${anexos.html}
+          <textarea id="pg-nota" rows="1" placeholder="Motivo, se não for enviar (opcional)"></textarea>${erro ? `<p class="aj-erro">${esc(erro)}</p>` : ''}`;
+        $('pg-acoes').innerHTML = '<button type="button" class="botao-texto" data-pg="app">Abrir no app</button><button type="button" class="botao-texto" data-pg="negar">Não enviar</button>' + (anexos.semMiniatura ? '' : '<button type="button" class="botao primario" data-pg="permitir">Enviar</button>');
+      } else {
+        $('pg-corpo').innerHTML = `<p class="pergunta">Pedido ao ${esc(it.quem)}</p>${it.titulo ? `<p><strong>${esc(it.titulo)}</strong></p>` : ''}<pre class="aj-comando aj-recado">${esc(it.texto)}</pre>${it.motivo ? `<p class="aj-motivo">${esc(it.motivo)}</p>` : ''}${anexos.html}
+          <textarea id="pg-nota" rows="2" placeholder="Orientação ou motivo (opcional)"></textarea>${erro ? `<p class="aj-erro">${esc(erro)}</p>` : ''}`;
+        $('pg-acoes').innerHTML = '<button type="button" class="botao-texto" data-pg="app">Abrir no app</button><button type="button" class="botao-texto" data-pg="negar">Negar</button>' + (anexos.semMiniatura ? '' : '<button type="button" class="botao primario" data-pg="permitir">Aprovar</button>');
+      }
     } else if (it.tipo === 'acao') {
       // O orquestrador pediu para rodar algo: mostra os comandos para copiar.
       $('pg-passo').textContent = 'pede uma ação sua';
@@ -272,7 +281,7 @@
     // Volta uma pergunta: as respostas já dadas ficam guardadas e aparecem marcadas.
     if (a === 'voltar') { if (pg.i > 0 && !pg.enviando) { pg.i--; pg.marcadas = new Set(); desenharPergunta(); } return; }
     if (a === 'app') A.enviar({ t: 'abrirApp', conversa: alvoPendencia });
-    else if (a === 'permitir' || a === 'negar') enviarResposta({ permitir: a === 'permitir', ...($('pg-nota') ? { nota: $('pg-nota').value.trim() } : {}) });
+    else if (a === 'permitir' || a === 'negar') enviarResposta({ permitir: a === 'permitir', ...($('pg-nota') ? { nota: $('pg-nota').value.trim() } : {}), ...(a === 'permitir' && $('pg-texto') ? { texto: $('pg-texto').value } : {}) });
     else if (a === 'confirmar') {
       const outra = $('pg-outra')?.value.trim();
       const r = outra || [...pg.marcadas].join(', ');
@@ -386,10 +395,15 @@
         ? `<button type="button" class="botao-texto" data-rn="continuar">${esc(tr('Continuar gravando'))}</button><button type="button" class="botao primario" data-rn="terminar-sim">${esc(tr('Terminar'))}</button>`
         : `<button type="button" class="botao-texto" data-rn="print"${rn.printsLigados === false ? ' disabled' : ''}>📷 ${esc(tr('Print'))}</button><button type="button" class="botao-texto" data-rn="marcar">★ ${esc(tr('Marcar momento'))}</button><button type="button" class="botao secundario" data-rn="terminar">⏹ ${esc(tr('Terminar'))}</button>`;
     } else if (rnTela === 'montando') {
-      const p = (rn.processando || [])[0];
+      const lista = rn.processando || [];
+      const p = lista.find((x) => x.fase !== 'na-fila') || lista[0];
+      // Em fila, uma reunião por vez (pedido de 30/11): a que está sendo montada e quem espera.
+      const hora = (x) => { const m = /(\d{2})h(\d{2})/.exec(String(x.pasta || '').split('/').pop() || ''); return m ? `${m[1]}:${m[2]}` : ''; };
+      const fila = lista.filter((x) => x !== p && x.fase === 'na-fila');
+      const linhaFila = fila.length ? `<p class="nota rn-fila">${esc(fila.length === 1 ? tr('Na fila: 1 reunião, começa quando esta terminar') : `${tr('Na fila')}: ${fila.length}`)}${fila.map(hora).filter(Boolean).length ? ` (${esc(fila.map(hora).filter(Boolean).join(', '))})` : ''}</p>` : '';
       $('rn-titulo').textContent = tr('Montando a nota');
-      $('rn-passo').textContent = '';
-      corpo.innerHTML = p ? `<p>${esc(p.fase === 'resumindo' ? tr('Escrevendo o resumo…') : tr('Transcrevendo…'))}</p><div class="rn-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct || 0}"><i style="width:${p.pct || 0}%"></i></div><p class="nota">${p.pct || 0}%</p>${msgErro}`
+      $('rn-passo').textContent = p && hora(p) ? `${tr('reunião das')} ${hora(p)}` : '';
+      corpo.innerHTML = p ? `<p>${esc(p.fase === 'resumindo' ? tr('Escrevendo o resumo…') : p.fase === 'na-fila' ? tr('Na fila, esperando a vez…') : tr('Transcrevendo…'))}</p><div class="rn-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct || 0}"><i style="width:${p.pct || 0}%"></i></div><p class="nota">${p.fase === 'na-fila' ? '' : `${p.pct || 0}%`}</p>${linhaFila}${msgErro}`
         : `<p>${esc(tr('Nada sendo montado agora.'))}</p>${msgErro}`;
       acoes.innerHTML = `<button type="button" class="botao-texto" data-rn="fechar">${esc(tr('Fechar'))}</button>`;
     } else if (rnTela === 'pronta') {

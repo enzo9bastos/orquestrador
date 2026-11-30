@@ -2194,3 +2194,13 @@ button.arquivo-msg:hover, button.arquivo-msg:focus-visible { border-color: var(-
 .resposta-dada .resposta-prints { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; background: none; padding: 0; }
 .resposta-dada .resposta-prints img { max-width: 260px; max-height: 160px; border-radius: 6px; border: 1px solid var(--borda); cursor: zoom-in; }
 .msg-voce[hidden] { display: none; } /* o balão sendo editado sai de cena (o display do balão passava por cima do hidden) */
+/* Recado para fora esperando aprovação: o texto editável, Enviar e Não enviar (pedido de 30/11). */
+.aprovacao-recado .texto-aprovacao-editavel { width: 100%; min-height: 80px; resize: vertical; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borda-forte); background: var(--bg); color: var(--fg); font: inherit; line-height: 1.5; }
+.aprovacao-recado .aprovacao-dica { margin: 2px 0 6px; }
+.aprovacao-recado .aprovacao-acoes { display: flex; gap: 8px; margin: 8px 0 6px; }
+.aprovacao-recado .motivo-aprovacao { width: 100%; resize: none; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: var(--fg-2); font: inherit; font-size: 12.5px; }
+/* Barra da reunião: a anterior sendo montada enquanto esta grava (pedido de 30/11). */
+.reuniao-barra .rb-processando { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--borda-forte); color: var(--fg-2); font-size: 12px; white-space: nowrap; }
+.reuniao-barra .rb-roda { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--fg-3); border-top-color: transparent; animation: rb-gira 1s linear infinite; }
+@keyframes rb-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .reuniao-barra .rb-roda { animation: none; } }

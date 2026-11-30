@@ -238,3 +238,44 @@ test('reunião: se a parte do Meet falhar, a nota sai como antes, com "Outros"',
   assert.match(fs.readFileSync(pronta.nota, 'utf8'), /\*\*Outros:\*\* Eu levanto os casos\./);
   assert.doesNotMatch(fs.readFileSync(pronta.nota, 'utf8'), /Participantes/);
 });
+
+// Pedido de 30/11: terminou uma reunião, começou outra logo em seguida e terminou também. "O ideal
+// é fazer em fila: termina a primeira e entra a segunda para transcrever." A transcrição já era uma
+// por vez, mas por trilha: a segunda reunião passava na frente da trilha que faltava da primeira.
+// Agora cada reunião é montada inteira antes da próxima, e quem espera aparece "na fila".
+test('reunião: duas terminadas seguidas viram nota em fila, uma inteira depois da outra', async () => {
+  const pedidos = [];
+  const portas = [];
+  const transcrever = (arquivo) => new Promise((ok) => {
+    pedidos.push(`${path.basename(path.dirname(path.dirname(arquivo))).slice(11, 16)}/${path.basename(arquivo, '.opus')}`);
+    portas.push(() => ok({ trechos: [{ ini: 1, fim: 2, texto: 'oi' }] }));
+  });
+  const a = montar({ transcrever });
+  const r1 = await a.r.comecar({});
+  a.relogio.andar(60);
+  const t1 = await a.r.terminar();
+  a.relogio.andar(60);
+  const r2 = await a.r.comecar({});
+  a.relogio.andar(60);
+  const t2 = await a.r.terminar();
+  const espera = async (n) => { for (let i = 0; i < 100 && pedidos.length < n; i++) await new Promise((x) => setTimeout(x, 10)); };
+  const fases = () => Object.fromEntries(a.r.estado().processando.map((p) => [path.basename(p.pasta).slice(11, 16), p.fase]));
+  await espera(1);
+  assert.deepStrictEqual(pedidos, ['09h30/voce']);
+  assert.deepStrictEqual(fases(), { '09h30': 'transcrevendo', '09h32': 'na-fila' }, 'a segunda aparece na fila');
+  portas.shift()();
+  await espera(2);
+  assert.deepStrictEqual(pedidos, ['09h30/voce', '09h30/outros'], 'a segunda não passa na frente da trilha que falta da primeira');
+  portas.shift()();
+  await t1.fim;
+  await espera(3);
+  assert.deepStrictEqual(fases(), { '09h32': 'transcrevendo' });
+  portas.shift()();
+  await espera(4);
+  portas.shift()();
+  await t2.fim;
+  assert.deepStrictEqual(pedidos, ['09h30/voce', '09h30/outros', '09h32/voce', '09h32/outros']);
+  assert.deepStrictEqual(a.r.estado().processando, []);
+  assert.strictEqual(a.eventos.filter((e) => e.evento === 'pronta').length, 2, 'as duas notas saem');
+  void r1; void r2;
+});

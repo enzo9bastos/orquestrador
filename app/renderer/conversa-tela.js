@@ -192,7 +192,8 @@
       const el = document.createElement('details');
       el.className = `msg-bastidor msg-bastidor-recado msg-bastidor-externo recado-${ce[2]}`;
       const resumo = ce[2] === 'externo' ? `🌐 Recado de fora: <span data-sem-traducao>${esc(ce[1])}</span>`
-        : ce[2] === 'negado' ? '🚫 Recado para fora que você não deixou sair' : '⚠ Recado para fora que não saiu';
+        : ce[2] === 'negado' ? '🚫 Recado para fora que você não deixou sair'
+          : ce[2] === 'editado' ? '✏ Recado para fora que você editou antes de enviar' : '⚠ Recado para fora que não saiu';
       el.innerHTML = `<summary>${resumo}</summary><div class="msg-bastidor-texto">${esc(ce[3])}</div>`;
       caixa.append(el);
       return;
@@ -3130,6 +3131,29 @@
     el.className = 'cartao-pedido cartao-aprovacao';
     el.dataset.aprovacao = r.id;
     // "Recado para" é traduzido; o nome e o assunto ficam como estão.
+    // Recado para fora (pedido de 30/11, de quem usa o app: "se aquele campo virasse base para
+    // alterar a mensagem enviada seria top"): o que vai sair fica num campo editável; "Enviar" manda
+    // o que estiver ali, "Não enviar" é separado, com o motivo opcional que vai ao orquestrador.
+    if (r.canal) {
+      el.classList.add('aprovacao-recado');
+      el.innerHTML = `<fieldset class="pergunta" data-multi="0">
+          <legend><span class="etiqueta">Aprovar</span><span><span>Recado para</span> <span data-sem-traducao>${esc(r.para.nome)}${r.titulo ? ` — ${esc(r.titulo)}` : ''}</span></span></legend>
+          <p class="nota aprovacao-dica">Confira e, se quiser, edite antes de enviar. Sai o que estiver aqui.</p>
+          <textarea class="texto-aprovacao texto-aprovacao-editavel" rows="4" maxlength="20000" aria-label="Texto do recado" data-sem-traducao></textarea>
+          <div class="acoes aprovacao-acoes"><button type="button" class="botao primario" data-decidir="1"><span>Enviar para</span> <span data-sem-traducao>${esc(r.para.nome)}</span></button><button type="button" class="botao secundario" data-decidir="0">Não enviar</button></div>
+          <textarea class="motivo-aprovacao" rows="1" maxlength="2000" placeholder="Motivo, se não for enviar (opcional): vai para o orquestrador"></textarea>
+        </fieldset>`;
+      const ta = el.querySelector('.texto-aprovacao-editavel');
+      ta.value = r.texto || '';
+      const altura = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 360)}px`; };
+      ta.addEventListener('input', altura);
+      if (r.anexos && r.anexos.length) anexosNoCartao(el, r);
+      grupo = null;
+      caixa.append(el);
+      altura();
+      rolar();
+      return;
+    }
     el.innerHTML = `<fieldset class="pergunta" data-multi="0">
         <legend><span class="etiqueta">Aprovar</span><span><span>${r.canal ? 'Recado para' : 'Pedido ao'}</span> <span data-sem-traducao>${esc(r.para.nome)}${r.titulo ? ` — ${esc(r.titulo)}` : ''}</span></span></legend>
         <div class="texto-aprovacao" data-sem-traducao>${esc(r.texto)}</div>
@@ -3188,10 +3212,13 @@
   }
   async function decidirAprovacao(c, aprovar) {
     c.querySelectorAll('button').forEach((x) => { x.disabled = true; });
-    const r = await R.decidir(c.dataset.aprovacao, aprovar, c.querySelector('textarea').value);
+    const editavel = c.querySelector('.texto-aprovacao-editavel');
+    if (aprovar && editavel && !editavel.value.trim()) { c.querySelector('fieldset').insertAdjacentHTML('beforeend', '<span class="nota">O recado ficou vazio: escreva o que vai sair, ou use “Não enviar”.</span>'); c.querySelectorAll('button').forEach((x) => { x.disabled = false; }); return; }
+    const nota = (c.querySelector('.motivo-aprovacao') || c.querySelector('textarea.outra') || { value: '' }).value;
+    const r = await R.decidir(c.dataset.aprovacao, aprovar, nota, aprovar && editavel ? editavel.value : undefined);
     if (r && r.erro) { c.querySelectorAll('button').forEach((x) => { x.disabled = false; }); c.querySelector('fieldset').insertAdjacentHTML('beforeend', `<span class="nota">${esc(r.erro)}</span>`); return; }
     aguardando = aguardando.filter((x) => x.id !== c.dataset.aprovacao);
-    fecharPedido(c, aprovar ? 'Aprovado' : 'Negado');
+    fecharPedido(c, editavel ? (aprovar ? 'Enviado' : 'Não enviado') : (aprovar ? 'Aprovado' : 'Negado'));
   }
   if (R) { R.aoMudar((l) => carregarAprovacoes(l)); carregarAprovacoes(); }
 

@@ -237,7 +237,7 @@ contextBridge.exposeInMainWorld('orq', {
     vezes: () => ipcRenderer.invoke('recados:vezes'),
     liberar: (id) => ipcRenderer.invoke('recados:liberar', id),
     voltarAtras: (id) => ipcRenderer.invoke('recados:voltarAtras', id),
-    decidir: (id, aprovar, nota) => ipcRenderer.invoke('recados:decidir', id, aprovar, nota),
+    decidir: (id, aprovar, nota, texto) => ipcRenderer.invoke('recados:decidir', id, aprovar, nota, texto),
     projetos: () => ipcRenderer.invoke('recados:projetos'),
     anexo: (id, i) => ipcRenderer.invoke('recados:anexo', id, i),
     pastaAnexos: () => ipcRenderer.invoke('recados:pasta-anexos'),

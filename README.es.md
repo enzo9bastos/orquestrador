@@ -210,7 +210,7 @@ que no hay ninguna terminal que vigilar.
   queda en la mascota y en la barra superior, con *Screenshot*, *Mark moment* y *End*. Al terminar, el audio se
   transcribe en el propio equipo (faster-whisper, con el modelo que conviene a la máquina) y la nota sale con la
   transcripción, las capturas en el minuto en que se tomaron, los momentos marcados y, si está activado, el resumen
-  con decisiones y pendientes; la carpeta recibe el asunto en el nombre. El audio nunca sale del equipo; el resumen
+  con decisiones y pendientes; la carpeta recibe el asunto en el nombre. Las reuniones terminadas una tras otra se vuelven nota de a una, en orden, mientras una nueva ya puede grabar; la barra superior muestra la que se está armando y cuántas esperan. El audio nunca sale del equipo; el resumen
   envía solo el texto, a Claude o a un modelo local (Ollama). Settings › *Voice and meetings*. La app también
   nota la llamada sola: cuando un programa de llamadas (Meet o Teams en el navegador, Zoom, Slack, Discord…) usa
   el micrófono unos segundos, la mascota pregunta si graba (o, si lo eliges, empieza a grabar con la señal visible),
@@ -283,8 +283,9 @@ trabajo y cierra el request cuando todo está hecho. Cada guardado conserva la v
 
 Todo lo que pasa entre los agentes, el orquestador y los orquestadores de otras computadoras, por proyecto:
 mensajes, relevos (*handoffs*) y la memoria de cada proyecto. Lo que te espera queda arriba, en **To approve** — un
-pedido suelto que quiere escribir, o un mensaje a punto de salir de esta computadora — con *Approve / Deny* y un
-motivo opcional. La misma tarjeta aparece en la conversación del orquestador, y el ayudante del escritorio te la
+pedido suelto que quiere escribir (*Approve / Deny*, con una orientación opcional), o un mensaje a punto de salir de
+esta computadora, que se puede editar antes de salir (*Send to …* manda lo que esté en el campo; *Don't send*
+acepta un motivo opcional) —. La misma tarjeta aparece en la conversación del orquestador, y el ayudante del escritorio te la
 lleva cuando no estás mirando. Ver [Mensajes de los agentes y memoria del proyecto](#mensajes-de-los-agentes-y-memoria-del-proyecto).
 
 ### 🖥️ Terminals

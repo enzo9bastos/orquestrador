@@ -210,7 +210,12 @@ test('pet: aprovação vem com o bichinho e a decisão vai para a aba Recados', 
   assert.strictEqual(msg.item.tipo, 'aprovacao');
   assert.strictEqual(msg.mensageiro, undefined, 'sem pombo: o bichinho de sempre traz');
   assert.ok(ajudante.responder({ id: 'aprovar:e1', permitir: false, nota: 'agora não' }));
-  assert.deepStrictEqual(decisoes, [['e1', false, 'agora não']]);
+  assert.deepStrictEqual(decisoes, [['e1', false, 'agora não', null]]);
+  // Desde 30/11 o recado para fora pode ser editado no bichinho: o texto editado vai junto.
+  ajudante.pendencias([{ id: 'aprovar:e2', texto: 'Recado para Bruno espera você aprovar', item: { tipo: 'aprovacao', recado: 'e2', canal: true, quem: 'Bruno', texto: 'oi' } }]);
+  await ajudante.confirmarAviso(['aprovar:e2']);
+  assert.ok(ajudante.responder({ id: 'aprovar:e2', permitir: true, nota: '', texto: 'oi, Bruno' }));
+  assert.deepStrictEqual(decisoes[1], ['e2', true, '', 'oi, Bruno']);
   ajudante.pendencias([]);
 });
 

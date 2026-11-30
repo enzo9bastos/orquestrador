@@ -2211,7 +2211,26 @@
     "Ao enviar, esta mensagem e a resposta saem da conversa, e a nova vai no lugar.": "When you send, this message and its answer leave the conversation, and the new one takes its place.",
     "A mensagem ficou vazia: escreva algo ou anexe uma imagem ou arquivo.": "The message is empty: write something or attach an image or file.",
     "Para desfazer os arquivos também, clique em “Enviar e desfazer”.": "To undo the files too, click “Send and undo”.",
-    "Editar a mensagem": "Edit the message"
+    "Editar a mensagem": "Edit the message",
+    "Confira e, se quiser, edite antes de enviar. Sai o que estiver aqui.": "Check it and, if you want, edit it before sending. What is here is what goes out.",
+    "Confira e, se quiser, edite antes de enviar.": "Check it and, if you want, edit it before sending.",
+    "Enviar para": "Send to",
+    "Não enviar": "Don't send",
+    "Motivo, se não for enviar (opcional): vai para o orquestrador": "Reason, if you don't send it (optional): goes to the orchestrator",
+    "Motivo, se não for enviar (opcional)": "Reason, if you don't send it (optional)",
+    "Texto do recado": "Message text",
+    "Enviado": "Sent",
+    "Não enviado": "Not sent",
+    "O recado ficou vazio: escreva o que vai sair, ou use “Não enviar”.": "The message is empty: write what goes out, or use “Don't send”.",
+    "✏ Recado para fora que você editou antes de enviar": "✏ Outgoing message you edited before sending",
+    "Escrevendo o resumo da anterior…": "Writing the previous one's summary…",
+    "A anterior está na fila para virar nota": "The previous one is waiting to become a note",
+    "Reunião na fila para virar nota…": "Meeting waiting to become a note…",
+    "1 na fila": "1 waiting",
+    "Na fila, esperando a vez…": "Waiting its turn…",
+    "Na fila: 1 reunião, começa quando esta terminar": "Waiting: 1 meeting, starts when this one ends",
+    "Na fila": "Waiting",
+    "reunião das": "meeting at"
   },
   "padroes": [
     [
@@ -3657,6 +3676,14 @@
     [
       "^Não deu para voltar a conversa: (.+)\\. Nada foi enviado; a conversa continua como estava\\.$",
       "Could not go back in the conversation: $1. Nothing was sent; the conversation is as it was."
+    ],
+    [
+      "^Transcrevendo a anterior (\\d+)%$",
+      "Transcribing the previous one $1%"
+    ],
+    [
+      "^(\\d+) na fila$",
+      "$1 waiting"
     ]
   ]
 }
