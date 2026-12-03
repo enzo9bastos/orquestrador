@@ -416,7 +416,35 @@ function comandosLocais() {
 // A conversa do app mostra imagem, GIF e vídeo do computador escritos como ![legenda](/caminho)
 // (pedido de 26/11: ver no app em vez de o agente abrir o arquivo na tela). O Claude fica sabendo
 // por esta linha, que vai junto das instruções dele em toda conversa aberta pelo app.
-const INSTRUCAO_MIDIA = 'Esta conversa roda dentro do App de Orquestração, que mostra imagens, GIFs e vídeos do computador na própria conversa. Para mostrar um arquivo ao usuário, escreva na resposta ![legenda](/caminho/completo/arquivo.gif) (png, jpg, gif, webp, mp4, webm ou mov, com o caminho completo); ele vê ali, com tela cheia no clique. Não abra o arquivo na tela dele (xdg-open, eog, navegador) só para mostrar.';
+const INSTRUCAO_MIDIA = 'Esta conversa roda dentro do App de Orquestração, que mostra imagens, GIFs e vídeos do computador na própria conversa. Para mostrar um arquivo ao usuário, escreva na resposta ![legenda](/caminho/completo/arquivo.gif) (png, jpg, gif, webp, mp4, webm ou mov, com o caminho completo); ele vê ali, com tela cheia no clique. Não abra o arquivo na tela dele (xdg-open, eog, navegador) só para mostrar.'
+  // Pedido de 03/12: perguntas diziam "o exemplo acima" sem nada acima (estava no pensamento, na
+  // saída de uma ferramenta ou num arquivo que só o Claude viu).
+  + ' O usuário vê só o texto que você escreve e o que você mostra assim: não vê o seu pensamento, a saída das ferramentas nem os arquivos que você leu. Antes de uma pergunta (AskUserQuestion), escreva o contexto em texto e, se ela fala de algo para ver (um exemplo, uma print, um vídeo), mostre esse arquivo no texto antes da pergunta. Não diga "acima" sobre algo que não está escrito ou mostrado na conversa.';
+
+// Pergunta que cita algo para ver ou já explicado, sem nada visível antes (pedido de 03/12: "quando
+// ele me faz uma pergunta sobre um vídeo ou imagem, ou uma explicação, ele precisa me mostrar
+// antes"). Na conversa real, a mensagem da pergunta tinha só o pensamento do Claude, que o
+// usuário não vê, e o vídeo citado nunca foi mostrado. O app devolve a pergunta ao Claude uma vez
+// por vez (turno), com o que falta; a segunda tentativa passa sempre, para não prender a conversa.
+const MIDIA_NO_TEXTO = /!\[[^\]\n]*\]\(\s*<?(?:\/|~\/)[^)\n]*?\.(?:png|jpe?g|gif|webp|bmp|mp4|m4v|webm|ogv|mov)>?\s*\)/i;
+const CITA_VISUAL = /\b(?:v[ií]deos?|imagens?|prints?|fotos?|gifs?|grava[cç](?:ão|ões)|anima[cç](?:ão|ões)|capturas? de tela|screenshots?)\b/i;
+// Vídeo ou imagem só conta quando a pergunta pede para avaliar ("está bom?", "ficou nítido?", "assim?");
+// "terminamos as 34 animações hoje?" não precisa ver nada.
+const PEDE_AVALIAR = /\b(?:est[áa]o? bo[am]s?|ficou|ficaram|n[ií]tid[oa]s?|aprova|gostou|gostei|acima|abaixo|como (?:voc[eê] )?queria|certo|certa|desse jeito|assim)\b/i;
+const CITA_ANTES = /\b(?:acima|abaixo|(?<!por )exemplos?|amostras?|pr[eé]vias?|rascunhos?|explica[cç](?:ão|ões)|expliquei|mostrei|trouxe|anexad[oa]s?)\b/i;
+function perguntaSemMostrar(entrada, visto) {
+  const t = ((entrada && entrada.questions) || []).map((q) => `${(q && q.header) || ''} ${(q && q.question) || ''}`).join(' ');
+  const visual = CITA_VISUAL.test(t) && PEDE_AVALIAR.test(t);
+  if ((visual || CITA_ANTES.test(t)) && !visto.texto) {
+    return { paraOClaude: 'O app não mostrou esta pergunta ao usuário: ela cita algo (um exemplo, um arquivo, uma explicação), mas nesta vez você não escreveu nada que ele possa ver antes dela. Ele não vê o seu pensamento, a saída das ferramentas nem os arquivos que você leu. Escreva antes, em texto, o que ele precisa saber e mostre o arquivo de que a pergunta fala com ![legenda](/caminho/completo/arquivo); depois faça a pergunta de novo. Se o que ela cita já está escrito ou mostrado na conversa, pode perguntar de novo igual.',
+      naTela: 'Pergunta devolvida ao Claude: ela cita algo que ele não escreveu nem mostrou antes. Ele vai mostrar e perguntar de novo.' };
+  }
+  if (visual && !visto.midia) {
+    return { paraOClaude: 'O app não mostrou esta pergunta ao usuário: ela fala de vídeo, imagem ou print, mas nenhum arquivo foi mostrado na conversa desde a última mensagem dele. Se ele precisa ver para responder, mostre antes no texto com ![legenda](/caminho/completo/arquivo) (png, jpg, gif, webp, mp4, webm ou mov) e depois pergunte de novo. Se ele não precisa ver nada, ou se o arquivo já está na conversa, pode perguntar de novo igual.',
+      naTela: 'Pergunta devolvida ao Claude: ela fala de vídeo, imagem ou print sem ter mostrado o arquivo. Ele vai mostrar e perguntar de novo.' };
+  }
+  return null;
+}
 
 class Conversa {
   constructor({ id, titulo, sessao = null, orquestrador = false, modelo = null, esforco = null, anteriores = [], volta = null, motor = 'claude', sessoesMotor = {}, modo = null, rapido = null, pastasExtras = [], forkDe = null, rodada = false, pasta = null, semProjeto = false }) {
@@ -488,6 +516,7 @@ class Conversa {
     this.eventos = [];
     this.historico = null; // de onde veio o histórico mostrado e até onde foi lido (carregarAnteriores)
     this.pendentes = new Map(); // request_id → control_request ainda sem resposta
+    this.visto = { texto: false, midia: false, cobrou: false }; // o que o usuário viu nesta vez (perguntaSemMostrar)
     this.info = { motor: this.motor, modelo: this.motor === 'codex' ? null : modelo ? MODELOS[modelo] : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false };
   }
 
@@ -977,6 +1006,8 @@ class Conversa {
         if (!d.parent_tool_use_id) {
           const t = (d.message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(' ').trim();
           if (t) this.ultimoTexto = t;
+          if (t) this.visto.texto = true;
+          if (MIDIA_NO_TEXTO.test(t)) this.visto.midia = true;
         }
         const nd = comandoIndisponivel(d, this.ultimoMandado);
         this.registrar({ tipo: 'assistant', message: d.message, sub: d.parent_tool_use_id || null, ...(nd ? { naoDisponivel: nd.nome, comando: nd.comando } : {}) });
@@ -1010,6 +1041,13 @@ class Conversa {
       }
       case 'control_request':
         if (d.request && d.request.subtype === 'can_use_tool') {
+          const falta = d.request.tool_name === 'AskUserQuestion' && !this.visto.cobrou ? perguntaSemMostrar(d.request.input, this.visto) : null;
+          if (falta) {
+            this.visto.cobrou = true;
+            this.escrever({ type: 'control_response', response: { subtype: 'success', request_id: d.request_id, response: { behavior: 'deny', message: falta.paraOClaude } } });
+            this.registrar({ tipo: 'aviso', texto: falta.naTela });
+            return;
+          }
           // motivo: por que o Claude pergunta (pode vir com códigos de cor do terminal: limpa).
           // sempre: a regra que ele sugere gravar, já conferida (permissao-sempre.js); a sugestão
           // crua fica só neste processo (propriedade que não viaja para a tela).
@@ -1059,6 +1097,7 @@ class Conversa {
   }
   fimDeTurno({ erro = false, duracao = null, texto = null, explicado = false } = {}) {
     this.info.ocupado = false;
+    this.visto = { texto: false, midia: false, cobrou: false };
     this.tentarSondar();
     // O turno acabou: pedido que ficou sem resposta não vale mais (o cartão fecha).
     if (this.pendentes.size) {
@@ -1178,6 +1217,7 @@ class Conversa {
     this.info.ocupado = true;
     this.avisarInfo();
     this.ultimoMandado = imagens.length ? '' : String(texto || ''); // para dizer qual comando o Claude recusou
+    this.visto = { texto: false, midia: imagens.length > 0 || MIDIA_NO_TEXTO.test(String(texto || '')), cobrou: false };
     const content = imagens.length
       ? [...imagens.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.tipo, data: i.dados } })), ...(texto ? [{ type: 'text', text: texto }] : [])]
       : texto;

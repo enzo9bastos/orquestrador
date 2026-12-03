@@ -1040,3 +1040,13 @@ test('a conversa do Claude sobe sabendo como mostrar imagem, GIF e vídeo na pr�
   assert.match(a[i + 1], /Não abra o arquivo na tela dele/);
   assert.strictEqual(a.filter((x) => x === '--append-system-prompt').length, 1);
 });
+
+// Pedido de 03/12: "ele diz que me trouxe algo antes e depois faz a pergunta, mas não tem nada antes".
+test('a conversa do Claude sobe sabendo que o usuário não vê o pensamento nem a saída das ferramentas', () => {
+  const c = new conversa._Conversa({ id: 'midia2', titulo: 'Conversa mídia 2' });
+  const a = c.argumentos();
+  const instr = a[a.indexOf('--append-system-prompt') + 1];
+  assert.match(instr, /não vê o seu pensamento, a saída das ferramentas nem os arquivos que você leu/);
+  assert.match(instr, /Antes de uma pergunta \(AskUserQuestion\), escreva o contexto em texto/);
+  assert.match(instr, /Não diga "acima" sobre algo que não está escrito ou mostrado/);
+});
