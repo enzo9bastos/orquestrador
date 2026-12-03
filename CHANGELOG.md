@@ -4,6 +4,16 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.24.1 (2026-12-03)
+
+- Conversation: when Claude asks you to judge a video, image, example or explanation ("is the example above
+  good?", "did the video come out sharp?") but has not written or shown anything you can see before the question,
+  the app sends the question back to Claude once, asking it to write and show that first. A short line in the
+  conversation says so. Questions that cite nothing ("Which color?") arrive as before, and a second attempt always
+  goes through, so the conversation never gets stuck.
+- Claude conversations opened by the app now also know that you do not see Claude's thinking, tool output or the
+  files it read, and that whatever a question refers to has to be shown in the conversation first.
+
 ## 0.24.0 (2026-11-30)
 
 - Messages to another computer: before approving, you can edit what goes out. The text shows for reading; "Edit"
