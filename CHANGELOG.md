@@ -4,6 +4,20 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.25.0 (2026-12-04)
+
+- Phone: answer from your phone what is waiting for you in the app, on the same Wi-Fi as the computer — questions
+  from the orchestrator and the agents (with the text and images Claude showed right before them), permission
+  requests, messages to approve, and commands the orchestrator asked you to run, which you can run from there.
+  A "!" box at the bottom runs a command of your own, like the "!" in the message box.
+- Connect a phone in **Settings › Phone**: point the phone's camera at the QR code and the page opens already
+  connected (or type the 6-digit code under it). Add it to the home screen and it opens like an app, with the pet.
+- Alerts with the screen off through the free ntfy Android app, served by the computer itself — nothing goes
+  through the internet.
+- Off by default, with separate switches to answer and to run commands. Each phone has its own key (the computer
+  keeps only a hash), 10 wrong tries in a minute block for 5 minutes, and access turns itself off after 4 hours
+  with no phone. A "How it works" screen in Settings explains every step and the security precautions.
+
 ## 0.24.1 (2026-12-03)
 
 - Conversation: when Claude asks you to judge a video, image, example or explanation ("is the example above
