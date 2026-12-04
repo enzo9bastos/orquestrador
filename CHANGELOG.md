@@ -4,6 +4,18 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.26.0 (2026-12-04)
+
+- Phone: the whole chat on your phone, live. The phone page lists the app's conversations (the orchestrator and
+  the others) and opens each one as a chat: Claude's text arrives as it writes, the images and videos it shows
+  appear inline, each tool it uses is one line (tap to see the command), and `!` output updates in place.
+- Send messages and photos from the phone (photos are shrunk on the phone; while Claude works the message waits
+  in the queue, like the app's box), run `!command` in that conversation's folder, and stop Claude with Stop.
+  What you send from the phone shows up in the app too.
+- Pending requests of a conversation show as cards inside its chat; answer and you are back in the conversation.
+- Sending and stopping sit behind a new **Chat from the phone** switch in Settings › Phone, off by default.
+  Every connected phone can read the conversations open in the app; the "How it works" screen says so.
+
 ## 0.25.0 (2026-12-04)
 
 - Phone: answer from your phone what is waiting for you in the app, on the same Wi-Fi as the computer — questions
