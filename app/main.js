@@ -635,8 +635,39 @@ ipcMain.handle('config:gravar', (_e, mudancas) => {
   if (Object.keys(ok).length) config.gravar(ok);
   if (ok.pastasNotas) enviar('notas:pastasMudaram');
   if (ok.idioma || ok.tema || ok.destaque) ajudante.atualizarAparencia(); // o ajudante segue o idioma e o tema
+  if (celular && Object.keys(ok).some((k) => /^celular/.test(k))) celular.ligar();
   return { ...config.cru(), arquivo: config.ARQ, recusado };
 });
+
+// --- celular (celular-servidor.js) ----------------------------------------
+// Uma página para o celular, servida só no Wi-Fi, com o que espera por você. Responde pelo
+// mesmo caminho do bichinho (ajudante.resolver); o "!" do celular roda pelo mesmo caminho do
+// "!" da caixa (conversa.rodarShell), na conversa do orquestrador. Cada parte tem a sua chave
+// nas Configurações, e tudo vem desligado.
+let celular = null;
+function ligarCelular() {
+  celular = require('./celular-servidor').criar({
+    ajustes: () => { const c = config.ler(); return { ligado: c.celularLigado === true, responder: c.celularResponder === true, comandos: c.celularComandos === true, porta: c.celularPorta }; },
+    pendencias: () => ajudante.atuaisLista(),
+    responder: (id, r) => ajudante.resolver({ id, ...r }),
+    eventos: (id) => conversa.eventos(id),
+    rodar: (comando, conversaId) => {
+      const id = conversaId || (conversa.lista().find((c) => c.orquestrador) || {}).id;
+      if (!id) throw new Error('Abra o orquestrador no app do computador primeiro.');
+      return { conversa: id, id: conversa.rodarShell(id, comando).id };
+    },
+    shell: (id, shId) => { try { return (conversa.eventos(id) || []).find((e) => e.tipo === 'shell' && e.id === shId) || null; } catch { return null; } },
+    parar: (id) => { try { return conversa.pararShell(id); } catch { return false; } },
+    aparencia: () => ({ visual: ajudante.ler().visual, tema: config.ler().tema }),
+    appEmFoco: () => !!(janela && !janela.isDestroyed() && janela.isFocused()),
+    mudou: (e) => enviar('celular:estado', e),
+    desligarSozinho: () => config.gravar({ celularLigado: false }),
+  }, process.env.ORQ_APP_E2E === '1' && process.env.ORQ_CELULAR_LOCAL === '1' ? { endereco: '127.0.0.1', portaFixa: 0, esperaAviso: 300 } : {});
+  celular.ligar();
+}
+ipcMain.handle('celular:estado', () => (celular ? celular.estado() : null));
+ipcMain.handle('celular:codigo', seguro(() => celular.novoCodigo()));
+ipcMain.handle('celular:esquecer', seguro((id) => ({ ok: celular.esquecer(String(id || '')) })));
 
 // --- IAs conectadas (CLIs no PATH) ----------------------------------------
 // O resultado fica 1 min guardado; "Detectar de novo" passa forcar. Volta
@@ -1023,6 +1054,7 @@ function verPendencias(r) {
     })),
   ];
   ajudante.pendencias(lista);
+  if (celular) celular.pendencias(ajudante.atuaisLista());
 }
 let ultimoEstado = 0;
 medidor.iniciar();
@@ -1165,6 +1197,7 @@ app.whenReady().then(() => {
     emTeste: process.env.ORQ_APP_E2E === '1',
   });
   ajudante.ligar({ reuniao: (acao, dados) => reuniaoApp.executar(acao, dados) });
+  ligarCelular();
   // Workflows: o relógio roda aqui; o aviso usa a notificação do sistema.
   workflows.ligar({
     conversa,

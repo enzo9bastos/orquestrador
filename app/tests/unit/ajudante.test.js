@@ -147,6 +147,29 @@ test('pet: resposta dada no ajudante vai para a conversa ou para o agente certo'
   assert.strictEqual(ajudante.responder({ id: 'conversa:orquestrador:r1', respostas: {} }), false, 'a mesma não responde duas vezes');
 });
 
+// Pedido de 04/12 (celular): a resposta que vem do celular usa o mesmo caminho do bichinho
+// (ajudante.resolver), sem falar com a janelinha; a mesma pendência não responde duas vezes,
+// e o "Feito" de um pedido de ação tira a pendência.
+test('pet: resposta vinda do celular (resolver) vai pelo mesmo caminho e tira a pendência da lista', () => {
+  const recebidas = [];
+  ajudante.ligar({
+    janela: () => ({ isFocused: () => false, isMinimized: () => false }),
+    conversa: { responder: (...a) => { recebidas.push(['conversa', ...a]); return true; } },
+    responderAgente: (...a) => { recebidas.push(['agente', ...a]); return true; },
+    enviarTela: () => {},
+  });
+  ajudante.pendencias([
+    { id: 'conversa:orquestrador:c1', conversa: 'orquestrador', texto: 'x', item: { tipo: 'permissao', reqId: 'c1', ferramenta: 'Bash', comando: 'ls' } },
+    { id: 'conversa:orquestrador:c2', conversa: 'orquestrador', texto: 'secreta', item: null },
+  ]);
+  assert.deepStrictEqual(ajudante.atuaisLista().map((p) => p.id), ['conversa:orquestrador:c1', 'conversa:orquestrador:c2']);
+  assert.strictEqual(ajudante.resolver({ id: 'conversa:orquestrador:c2', permitir: true }), false, 'sem item (secreta): não responde');
+  assert.strictEqual(ajudante.resolver({ id: 'conversa:orquestrador:c1', permitir: true }), true);
+  assert.deepStrictEqual(recebidas, [['conversa', 'orquestrador', 'c1', { permitir: true }]]);
+  assert.deepStrictEqual(ajudante.atuaisLista().map((p) => p.id), ['conversa:orquestrador:c2']);
+  assert.strictEqual(ajudante.resolver({ id: 'conversa:orquestrador:c1', permitir: true }), false, 'a mesma não responde duas vezes');
+});
+
 // Pedido de 2026-10-30: o orquestrador pediu para rodar um comando e nada avisou.
 test('pet: resposta que pede para rodar um comando vira pendência "acao" até o Feito', async () => {
   assert.ok(ajudante.pedeAcao('Rode de novo no seu computador:\n\n```\n./instalar.sh --aplicar\n```'));

@@ -2083,6 +2083,7 @@ module.exports = {
   transcriptsDaConversa: (id) => pastaDosTranscripts(pegar(id).pasta),
   pastaDeConversa, exibirPasta, pastasRecentes,
   pedidos: (id) => [...pegar(id).pendentes.values()],
+  eventos: (id) => pegar(id).eventos,
   interromper: (id) => pegar(id).interromper(),
   voltar: (id, ordemDoFim, texto) => pegar(id).voltar(ordemDoFim, texto),
   voltarEnsaio: (id, ordemDoFim, texto) => pegar(id).voltarEnsaio(ordemDoFim, texto),

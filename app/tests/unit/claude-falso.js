@@ -395,6 +395,16 @@ leitor.on('line', (l) => {
     sai({ type: 'control_request', request_id: id, request: pedido });
     return;
   }
+  // Mostra um arquivo e pergunta sobre ele (AskUserQuestion), como o caso do celular: a
+  // página do celular mostra o texto e o arquivo antes da pergunta.
+  m = /^mostra (\S+) e pergunta$/.exec(t);
+  if (m) {
+    texto(`Gravei o exemplo com o campo escondido.\n![Exemplo 05](${m[1]})`);
+    const id = `perm-${Date.now().toString(36)}`;
+    esperando.set(id, (r) => { texto(`resposta à pergunta: ${JSON.stringify(r.response)}`); fim(); });
+    sai({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [{ header: 'Esconder', question: 'O exemplo acima está bom?', multiSelect: false, options: [{ label: 'Sim', description: 'Faço igual nos outros.' }, { label: 'Não' }] }] } } });
+    return;
+  }
   // Plano pronto: pede para sair do modo Planejar, com o plano em Markdown (forma do 2.1.326).
   if (t === 'pede para sair do plano') {
     const id = `perm-${Date.now().toString(36)}`;

@@ -412,6 +412,29 @@ la pantalla (la caja de texto, los adjuntos, las tarjetas de los agentes).
   </tr>
 </table>
 
+### 📱 En el celular
+
+Responde desde el celular lo que te espera, en el mismo Wi-Fi que la computadora: preguntas del orquestador y de
+los agentes (con el texto y las imágenes que mostró justo antes de la pregunta), pedidos de permiso, mensajes por
+aprobar y los comandos que el orquestador te pide ejecutar. Actívalo en **Configuración › Celular**, que también
+explica cada paso.
+
+- **Solo en el Wi-Fi.** La app sirve una página pequeña en la dirección Wi-Fi de la computadora (nunca en VPN,
+  Tailscale o Docker). Nada pasa por internet ni por un servidor externo.
+- **Conéctalo con un QR** que aparece en la configuración: apunta la cámara del celular y la página se abre ya
+  conectada (o escribe el código de 6 dígitos que está debajo). Dura 2 minutos y sirve una sola vez;
+  el celular recibe su propia clave y la computadora guarda solo el hash. *Desconectar* corta el celular al
+  instante.
+- **Solo lectura por defecto.** *Responder desde el celular* y *Ejecutar comandos desde el celular* son
+  interruptores aparte. Los comandos corren en la carpeta del orquestador, como el `!` de la caja de mensajes (sin
+  pedir contraseña, hasta 2 minutos), y la salida aparece en el celular y en la conversación.
+- **Avisos con la pantalla apagada** con la app gratuita [ntfy](https://ntfy.sh) de Android: la propia
+  computadora habla la parte del protocolo de ntfy que la app usa para suscribirse, así que el aviso también se
+  queda en tu Wi-Fi.
+- **Protecciones** (según el Remote Control de Alethe): 10 códigos o claves erróneos en un minuto bloquean ese
+  aparato por 5 minutos, y el acceso se apaga solo tras 4 horas sin ningún celular conectado. La conexión es HTTP
+  simple: úsala solo en una red de confianza.
+
 ### ⚙️ Settings, temas y colores
 
 <img src="docs/images/themes.gif" alt="Temas oscuro y claro con distintos colores de acento" width="900">
@@ -599,6 +622,8 @@ orquestrador/
 │   ├── janelas.js        ¿la app está en pantalla? (GNOME, Sway, Hyprland, X11)
 │   ├── workflows.js      motor de workflows, reloj, vigía de carpetas, credenciales
 │   ├── ajudante.js       puente con el proceso del ayudante de escritorio
+│   ├── celular-servidor.js  acceso desde el celular: la página solo en el Wi-Fi, el código para conectar, avisos al estilo ntfy
+│   ├── celular/          la página del celular (HTML, CSS, script)
 │   ├── i18n.js           idioma del proceso principal (notificaciones)
 │   ├── renderer/         la interfaz de la app (HTML, CSS, un script por pestaña)
 │   │   └── i18n/         catálogo de traducción (portugués → inglés)
@@ -652,7 +677,8 @@ muestra el comando). Nunca pide contraseña: si falta la credencial, la consulta
   de color; nada de código).
 - Hecho con Electron, xterm.js, node-pty, marked, Tiptap y ProseMirror (MIT — el editor de notas va empaquetado en
   `app/renderer/editor.bundle.js`; sus licencias están en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)),
-  DOMPurify (Apache 2.0 / MPL 2.0) y la fuente Inter (OFL).
+  DOMPurify (Apache 2.0 / MPL 2.0), la fuente Inter (OFL) y qrcode-generator de Kazuhiko Arase (MIT, copiado en
+  `app/vendor/`).
 - Claude y Claude Code son marcas de Anthropic. Este proyecto no está afiliado a Anthropic ni respaldado por ella. El
   bichito clásico en píxeles es un homenaje de fan a la mascota de Claude Code; las otras especies son dibujos
   originales.

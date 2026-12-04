@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'">
+  <title>Orquestrador</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icone-192.png">
+  <link rel="stylesheet" href="celular.css">
+</head>
+<body>
+  <header class="topo" id="topo">
+    <div class="pet-caixa" id="pet" aria-hidden="true"></div>
+    <div class="topo-texto">
+      <strong>Orquestrador</strong>
+      <span id="resumo" class="nota">Conectando…</span>
+    </div>
+    <span class="ponto" id="ponto" title="Ligado ao computador"></span>
+  </header>
+
+  <main id="lista" aria-live="polite"></main>
+
+  <form id="rodar" class="rodar" hidden>
+    <label for="rodar-texto" class="rotulo">Rodar no computador</label>
+    <div class="rodar-linha">
+      <input id="rodar-texto" type="text" placeholder="!comando" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <button type="submit" class="botao primario">Rodar</button>
+    </div>
+  </form>
+
+  <section id="detalhe" hidden aria-label="Pedido">
+    <header class="detalhe-topo">
+      <button type="button" class="voltar" id="voltar" aria-label="Voltar">‹</button>
+      <div><strong id="dt-quem"></strong><span class="nota" id="dt-passo"></span></div>
+    </header>
+    <div id="dt-corpo"></div>
+    <footer class="acoes" id="dt-acoes"></footer>
+  </section>
+
+  <section id="parear" hidden>
+    <div class="pet-caixa grande" id="pet-parear" aria-hidden="true"></div>
+    <h1>Ligar ao computador</h1>
+    <p>No app do computador, abra <strong>Configurações › Celular</strong> e clique em <strong>Mostrar código</strong>. Leia o QR com a câmera do celular ou digite aqui os 6 números.</p>
+    <form id="pr-form" class="pr-form">
+      <input id="pr-codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Código de 6 números">
+      <button type="submit" class="botao primario">Ligar</button>
+    </form>
+    <p class="erro" id="pr-erro" aria-live="polite"></p>
+    <p class="nota">O celular e o computador precisam estar no mesmo Wi-Fi.</p>
+  </section>
+
+  <script src="pet-visual.js"></script>
+  <script src="celular.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+/* Página do celular: as mesmas cores do app (renderer/estilo.css), em tela de toque. */
+:root, :root[data-theme="dark"] {
+  --bg: #101114; --bg-elevado: #1f2125; --bg-afundado: #1a1c1f; --borda: #2a2d33;
+  --borda-forte: rgba(243, 244, 246, 0.22); --fg: #f3f4f6; --fg-2: #c8c8d0; --fg-3: #8b8b95;
+  --ativo: #10b981; --esperando: #f59e0b; --esperando-suave: rgba(245, 158, 11, 0.16);
+  --claude: #ec9333; --claude-suave: rgba(236, 147, 51, 0.15); --perigo: #ef4444;
+  --botao-fundo: #f3f4f6; --botao-texto: #101114;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f6f7fb; --bg-elevado: #ffffff; --bg-afundado: #eef2f7; --borda: #e6eaf0;
+  --borda-forte: rgba(24, 24, 27, 0.22); --fg: #18181b; --fg-2: #3f3f46; --fg-3: #71717a;
+  --botao-fundo: #18181b; --botao-texto: #ffffff; color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--sans); -webkit-tap-highlight-color: transparent; }
+body { min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+button { font: inherit; color: inherit; cursor: pointer; }
+.nota { color: var(--fg-3); font-size: 13px; }
+
+/* Topo: o bichinho e quantas coisas esperam. */
+.topo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); border-bottom: 1px solid var(--borda); }
+.topo-texto { display: grid; min-width: 0; flex: 1; }
+.topo-texto strong { font-size: 17px; }
+.ponto { width: 9px; height: 9px; border-radius: 50%; background: var(--fg-3); flex: none; }
+.ponto.ligado { background: var(--ativo); }
+.pet-caixa { width: 58px; height: 46px; flex: none; }
+.pet-caixa.grande { width: 120px; height: 94px; margin: 0 auto 8px; }
+.pet-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.pet-svg .pele, .pet-svg .perna { fill: var(--pet-cor, var(--claude)); }
+.pet-svg .olho { fill: var(--bg); }
+.chamando .pet-svg { animation: quicar .6s ease-in-out infinite; }
+@keyframes quicar { 50% { transform: translateY(-3px); } }
+
+/* Lista do que espera por você. */
+#lista { display: grid; gap: 10px; padding: 14px 12px 24px; }
+.cartao { display: grid; gap: 4px; width: 100%; text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--borda); background: var(--bg-elevado); }
+.cartao:active { border-color: var(--claude); }
+.cartao .quem { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--fg-3); }
+.cartao .tipo { font: 600 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--esperando); }
+.cartao .texto { font-weight: 600; }
+.cartao .previa { color: var(--fg-2); font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vazio { text-align: center; padding: 48px 20px; color: var(--fg-3); }
+
+/* Um pedido aberto: o que o Claude escreveu antes, a pergunta e as respostas. */
+#detalhe { padding: 0 0 120px; }
+.detalhe-topo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--bg); border-bottom: 1px solid var(--borda); }
+.detalhe-topo div { display: grid; }
+.voltar { width: 40px; height: 40px; border: 0; background: none; font-size: 28px; line-height: 1; color: var(--fg-2); }
+#dt-corpo { padding: 14px 16px; display: grid; gap: 12px; }
+.contexto { border-left: 2px solid var(--borda-forte); padding: 2px 0 2px 12px; color: var(--fg-2); font-size: 14px; display: grid; gap: 8px; }
+.contexto p { margin: 0; white-space: pre-wrap; }
+.contexto .rotulo { font: 600 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--fg-3); }
+.contexto img, .contexto video { width: 100%; border-radius: 8px; border: 1px solid var(--borda); background: #000; }
+.contexto figcaption { font-size: 12px; color: var(--fg-3); }
+.cabeca { margin: 0; font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--claude); }
+.pergunta { margin: 0; font-size: 16.5px; font-weight: 600; }
+.opcoes { display: grid; gap: 8px; }
+.opcao { display: grid; gap: 3px; text-align: left; padding: 13px 14px; min-height: 52px; border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--bg-afundado); }
+.opcao small { color: var(--fg-3); font-size: 13px; line-height: 1.35; }
+.opcao.marcada { border-color: var(--claude); background: var(--claude-suave); }
+textarea { width: 100%; font: 15px var(--sans); color: var(--fg); background: var(--bg-afundado); border: 1px solid var(--borda-forte); border-radius: 10px; padding: 11px 12px; resize: vertical; }
+.comando { margin: 0; padding: 10px; border-radius: 8px; background: var(--bg-afundado); border: 1px solid var(--borda); font: 13px var(--mono); white-space: pre-wrap; word-break: break-word; }
+.erro { color: var(--perigo); margin: 0; }
+
+/* Botões grandes no pé da tela, ao alcance do polegar. */
+.acoes { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--borda); }
+.acoes:empty { display: none; }
+.botao { flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid var(--borda-forte); background: var(--bg-elevado); font-weight: 600; }
+.botao.primario { background: var(--botao-fundo); color: var(--botao-texto); border-color: transparent; }
+.botao.perigo { color: var(--perigo); }
+
+#parear { padding: 48px 24px; text-align: center; }
+#parear h1 { font-size: 20px; margin: 0 0 8px; }
+.pr-form { display: flex; gap: 10px; margin: 18px 0 6px; }
+.pr-form input { flex: 1; min-width: 0; font: 600 24px var(--mono); letter-spacing: .2em; text-align: center; color: var(--fg); background: var(--bg-afundado); border: 1px solid var(--borda-forte); border-radius: 10px; padding: 10px; }
+.pr-form .botao { flex: none; padding: 0 20px; }
+.centro { margin: auto; text-align: center; }
+.rotulo { font: 600 11px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--fg-3); margin: 0; }
+figure { margin: 0; display: grid; gap: 4px; }
+figure img, figure video { width: 100%; border-radius: 8px; border: 1px solid var(--borda); background: #000; }
+figcaption { font-size: 12px; color: var(--fg-3); }
+.comando.saida { max-height: 50vh; overflow: auto; }
+.erro-saida { color: var(--perigo); }
+.rodar-este { flex: none; width: 100%; min-height: 44px; }
+
+/* Faixa para ativar os avisos do ntfy. */
+.faixa { position: relative; padding: 14px; border-radius: 12px; border: 1px solid var(--claude); background: var(--claude-suave); }
+.faixa p { margin: 0 28px 10px 0; font-size: 14px; }
+.faixa-acoes { display: flex; gap: 8px; }
+.faixa-acoes .botao { display: flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; min-height: 42px; }
+.faixa-acoes .botao.primario { color: var(--botao-texto); }
+.faixa-fechar { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; background: none; color: var(--fg-3); font-size: 16px; }
+
+/* "!" no pé da lista: um comando para rodar no computador. */
+.rodar { position: sticky; bottom: 0; display: grid; gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--borda); }
+.rodar-linha { display: flex; gap: 8px; }
+.rodar-linha input { flex: 1; min-width: 0; font: 15px var(--mono); color: var(--fg); background: var(--bg-afundado); border: 1px solid var(--borda-forte); border-radius: 10px; padding: 10px 12px; }
+.rodar-linha .botao { flex: none; padding: 0 18px; }
+body { display: flex; flex-direction: column; }
+#lista { flex: 1; align-content: start; }

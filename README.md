@@ -396,6 +396,27 @@ screen (the input box, attachments, agent cards).
   </tr>
 </table>
 
+### 📱 On your phone
+
+Answer what is waiting for you from your phone, on the same Wi-Fi as the computer: questions from the
+orchestrator and the agents (with the text and the images it showed right before the question), permission
+requests, messages to approve, and the commands the orchestrator asks you to run. Turn it on in
+**Settings › Phone**, which also explains every step.
+
+- **Wi-Fi only.** The app serves a small page on the computer's Wi-Fi address (never on VPN, Tailscale or
+  Docker interfaces). Nothing goes through the internet or an outside server.
+- **Connect with a QR code** shown in Settings: point the phone's camera at it and the page opens already
+  connected (or type the 6-digit code under it). It lasts 2 minutes and works once; the phone gets its own
+  key, and the computer keeps only a hash of it. *Disconnect* cuts a phone off right away.
+- **Read-only by default.** *Answer from the phone* and *Run commands from the phone* are separate switches.
+  Commands run in the orchestrator's folder, like the `!` in the message box (no password prompts, 2-minute
+  limit), and the output shows on the phone and in the conversation.
+- **Alerts with the screen off** through the free [ntfy](https://ntfy.sh) Android app: the computer itself
+  speaks the part of the ntfy protocol the app uses to subscribe, so alerts also stay on your Wi-Fi.
+- **Guard rails** (modeled on Alethe's Remote Control): 10 wrong codes or keys in a minute block that device for
+  5 minutes, and phone access turns itself off after 4 hours with no phone connected. The connection is plain
+  HTTP, so use it only on a network you trust.
+
 ### ⚙️ Settings, themes and colors
 
 <img src="docs/images/themes.gif" alt="Dark and light themes with different accent colors" width="900">
@@ -582,6 +603,8 @@ orquestrador/
 │   ├── janelas.js        is the app on screen? (GNOME, Sway, Hyprland, X11)
 │   ├── workflows.js      workflow engine, clock, folder watcher, credentials
 │   ├── ajudante.js       bridge to the desktop helper process
+│   ├── celular-servidor.js  phone access: the Wi-Fi-only page, pairing, ntfy-style alerts
+│   ├── celular/          the phone page (HTML, CSS, script)
 │   ├── i18n.js           language for the main process (notifications)
 │   ├── renderer/         the app's UI (HTML, CSS, one script per tab)
 │   │   └── i18n/         translation catalog (Portuguese → English)
@@ -692,7 +715,7 @@ then shows the command to run). It never asks for a password: with a missing cre
 - Colors inspired by the public brand guide of [Alethe](https://github.com/Kc1t/alethe-agents) (color
   values only; no code).
 - Built with Electron, xterm.js, node-pty, marked, Tiptap and ProseMirror (MIT — the notes editor is
-  bundled in `app/renderer/editor.bundle.js`; their licenses are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)), DOMPurify (Apache 2.0 / MPL 2.0) and the Inter font (OFL).
+  bundled in `app/renderer/editor.bundle.js`; their licenses are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)), DOMPurify (Apache 2.0 / MPL 2.0), the Inter font (OFL) and qrcode-generator by Kazuhiko Arase (MIT, copied in `app/vendor/`).
 - Claude and Claude Code are trademarks of Anthropic. This project is not affiliated with or endorsed by
   Anthropic. The classic pixel critter is a fan-made homage to the Claude Code mascot; the other species are
   original drawings.

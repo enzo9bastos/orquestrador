@@ -1139,6 +1139,21 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .config { max-height: min(86vh, 900px); overflow-y: auto; }
 .config-secao { margin: 0; padding: 18px 18px 4px; font: 600 11px var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-4); }
 .config-coluna { grid-template-columns: minmax(0, 1fr); }
+/* Celular: o código de parear em destaque, a lista de celulares e os passos. */
+.config-celular-codigo { margin: 0 18px; padding: 14px 16px; border: 1px solid var(--borda-forte); border-radius: var(--r-md); background: var(--bg-afundado); }
+.config-celular-codigo p { margin: 0 0 6px; }
+.config-celular-codigo:not([hidden]) { display: flex; gap: 18px; align-items: center; }
+.config-celular-qr { width: 168px; height: 168px; flex: none; border-radius: 8px; background: #fff; image-rendering: pixelated; }
+.config-celular-numero { font: 600 30px/1.2 var(--mono); letter-spacing: .25em; color: var(--fg); }
+.config-celular-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.config-celular-lista li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* Tela "Celular: como funciona": por cima das Configurações. */
+.celular-ajuda-fundo { z-index: 55; }
+.celular-ajuda { width: min(680px, 100%); }
+.celular-ajuda-corpo { padding: 6px 22px 20px; color: var(--fg-2); line-height: 1.5; }
+.celular-ajuda-corpo h3 { margin: 18px 0 6px; font-size: 13px; color: var(--fg); }
+.celular-ajuda-corpo p { margin: 0 0 8px; }
+.celular-ajuda-corpo ul, .celular-ajuda-corpo ol { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 5px; }
 .campo-config { width: 230px; height: 30px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--borda-forte); background: var(--bg-afundado); color: var(--fg); font: inherit; }
 textarea.campo-config { height: auto; padding: 6px 8px; resize: vertical; }
 .campo-config.mono { font: 12px var(--mono); }

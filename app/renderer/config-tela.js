@@ -47,7 +47,7 @@
     for (const el of document.querySelectorAll('#config [data-cfg]')) {
       if (el === document.activeElement) continue;
       const v = pegar(el.dataset.cfg);
-      if (el.type === 'checkbox') el.checked = /^(canalSemAprovar|mostrarBypass$|comandoNaCaixa$|atualizacaoSozinha$|ditadoContinua$|ditadoEnviarPorVoz$)/.test(el.dataset.cfg) ? v === true : v !== false;
+      if (el.type === 'checkbox') el.checked = /^(canalSemAprovar|celular(Ligado|Responder|Comandos)$|mostrarBypass$|comandoNaCaixa$|atualizacaoSozinha$|ditadoContinua$|ditadoEnviarPorVoz$)/.test(el.dataset.cfg) ? v === true : v !== false;
       else if (el.dataset.cfg === 'ambiente') el.value = Object.entries(v || {}).map(([a, b]) => `${a}=${b}`).join('\n');
       else if (el.dataset.cfg === 'canalContatos') el.value = (v || []).map((c) => `${c.nome}: ${c.caixa}`).join('\n');
       else el.value = v == null ? '' : v;
@@ -86,6 +86,56 @@
       : e.erro ? `Sem conexão: ${tr(e.erro)}`
       : e.conectado ? `Ligado: escutando a caixa ${e.minhaCaixa} em ${e.servidor}.`
       : e.minhaCaixa ? `Conectando a ${e.servidor}…` : `Pronto para enviar por ${e.servidor} (sem caixa para receber).`;
+  }
+  // Celular: situação, código para ligar um celular e a lista dos que já estão ligados.
+  let celularVale = null;
+  function desenharCelular(e) {
+    if (!e) return;
+    const el = $('config-celular-estado');
+    el.classList.toggle('erro', !!(e.ligado && e.erro));
+    el.textContent = !e.ligado ? 'Desligado.'
+      : e.erro ? `Sem conexão: ${e.erro}`
+      : e.ouvindo ? `Ligado: o celular abre ${e.url} no mesmo Wi-Fi.` : 'Ligando…';
+    $('config-celular-parear').disabled = !e.ouvindo;
+    const c = e.codigo;
+    $('config-celular-codigo').hidden = !c;
+    clearInterval(celularVale);
+    if (c) {
+      $('config-celular-endereco').textContent = e.url;
+      $('config-celular-qr').src = c.qr || '';
+      $('config-celular-numero').textContent = `${c.valor.slice(0, 3)} ${c.valor.slice(3)}`;
+      const conta = () => {
+        const s = Math.max(0, Math.round((c.ate - Date.now()) / 1000));
+        $('config-celular-vale').textContent = s ? `Vale por mais ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.` : 'Venceu. Clique em "Mostrar código" de novo.';
+        if (!s) clearInterval(celularVale);
+      };
+      conta();
+      celularVale = setInterval(conta, 1000);
+    }
+    const quando = (ms) => (ms ? new Date(ms).toLocaleString() : '');
+    $('config-celular-aparelhos').innerHTML = (e.aparelhos || []).map((a) => `<li><span>${esc(a.nome)} <span class="nota">· ligado em ${esc(quando(a.criado))}${a.visto ? ` · visto em ${esc(quando(a.visto))}` : ''}</span></span><button type="button" class="botao-texto" data-esquecer-celular="${esc(a.id)}">Desconectar</button></li>`).join('')
+      || '<li class="vazio-regra">Nenhum celular ligado.</li>';
+  }
+  if (window.orq.celular) {
+    window.orq.celular.aoMudar(desenharCelular);
+    document.getElementById('abrir-config')?.addEventListener('click', () => window.orq.celular.estado().then(desenharCelular));
+    $('config-celular-parear').addEventListener('click', async () => {
+      const r = await window.orq.celular.codigo();
+      if (r && r.erro) avisoConfig(r.erro);
+      desenharCelular(await window.orq.celular.estado());
+    });
+    // "Ver explicação": a tela da explicação, por cima; Esc fecha só ela.
+    const ajuda = $('celular-ajuda');
+    $('config-celular-ajuda').addEventListener('click', () => { ajuda.hidden = false; $('fechar-celular-ajuda').focus(); });
+    $('fechar-celular-ajuda').addEventListener('click', () => { ajuda.hidden = true; $('config-celular-ajuda').focus(); });
+    ajuda.addEventListener('click', (ev) => { if (ev.target === ajuda) ajuda.hidden = true; });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !ajuda.hidden) { ev.stopImmediatePropagation(); ev.preventDefault(); ajuda.hidden = true; $('config-celular-ajuda').focus(); } }, true);
+    $('config-celular-aparelhos').addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-esquecer-celular]');
+      if (!b) return;
+      await window.orq.celular.esquecer(b.dataset.esquecerCelular);
+      desenharCelular(await window.orq.celular.estado());
+    });
   }
   if (window.orq.canal) {
     window.orq.canal.aoMudar(desenharCanal);

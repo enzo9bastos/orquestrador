@@ -115,6 +115,14 @@ function trazerApp() {
 // Resposta dada no ajudante: vai para a conversa (ou para o agente) do mesmo
 // jeito que a resposta dada no app.
 function responder(m) {
+  const ok = resolver(m);
+  if (ok) mostrando = null;
+  mandar({ t: 'respondido', ok, erro: ok ? null : 'Essa já tinha sido respondida (ou não deu para responder daqui).' });
+  return ok;
+}
+// O mesmo caminho, sem falar com a janelinha: a resposta veio do celular. Se o
+// bichinho mostrava essa pendência, ele a tira de cena quando a lista mudar.
+function resolver(m) {
   const p = atuais.get(m.id);
   let ok = false;
   if (p && p.item && p.item.tipo === 'acao') { acoes.delete(m.id); ok = true; } // "Feito"
@@ -126,8 +134,7 @@ function responder(m) {
       else ok = ctx.conversa.responder(p.conversa, p.item.reqId, { permitir: !!m.permitir });
     } catch { ok = false; }
   }
-  if (ok) { atuais.delete(m.id); mostrando = null; }
-  mandar({ t: 'respondido', ok, erro: ok ? null : 'Essa já tinha sido respondida (ou não deu para responder daqui).' });
+  if (ok) atuais.delete(m.id);
   return ok;
 }
 
@@ -398,4 +405,4 @@ function atualizarAparencia() { mandar({ t: 'visual', ...aparencia() }); }
 // O usuário escreveu ao orquestrador: o pedido de ação já foi visto.
 function limparAcoes(conversa) { for (const [id, p] of acoes) if (p.conversa === conversa) acoes.delete(id); }
 
-module.exports = { reuniao, _comandoCaptura: comandoCaptura, acoesAbertas: () => [...acoes.keys()], limparAcoes, pedeAcao, atualizarAparencia, ligar, desligar, ler, gravar, gravarVisual, chamar, passear, recolher, pendencias, pendenciaDeConversa, confirmarAviso, appEmFoco, conferirAVista, responder, aviso, instalarAtalho, atalhoInstalado, estaFora: () => fora, CONVERSA, SOQUETE };
+module.exports = { resolver, atuaisLista: () => [...atuais.values()], reuniao, _comandoCaptura: comandoCaptura, acoesAbertas: () => [...acoes.keys()], limparAcoes, pedeAcao, atualizarAparencia, ligar, desligar, ler, gravar, gravarVisual, chamar, passear, recolher, pendencias, pendenciaDeConversa, confirmarAviso, appEmFoco, conferirAVista, responder, aviso, instalarAtalho, atalhoInstalado, estaFora: () => fora, CONVERSA, SOQUETE };

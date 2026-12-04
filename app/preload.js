@@ -244,6 +244,12 @@ contextBridge.exposeInMainWorld('orq', {
     memoria: (alvo) => ipcRenderer.invoke('recados:memoria', alvo),
     aoMudar: (fn) => ipcRenderer.on('recados:mudou', (_e, l) => fn(l)),
   },
+  celular: {
+    estado: () => ipcRenderer.invoke('celular:estado'),
+    codigo: () => ipcRenderer.invoke('celular:codigo'),
+    esquecer: (id) => ipcRenderer.invoke('celular:esquecer', id),
+    aoMudar: (fn) => ipcRenderer.on('celular:estado', (_e, e) => fn(e)),
+  },
   canal: {
     estado: () => ipcRenderer.invoke('canal:estado'),
     aoMudar: (fn) => ipcRenderer.on('canal:estado', (_e, e) => fn(e)),

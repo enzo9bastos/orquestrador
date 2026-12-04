@@ -400,6 +400,27 @@ texto, os anexos, os cartões dos agentes).
   </tr>
 </table>
 
+### 📱 No celular
+
+Responda pelo celular o que espera por você, no mesmo Wi-Fi do computador: perguntas do orquestrador e dos
+agentes (com o texto e as imagens que ele mostrou logo antes da pergunta), pedidos de permissão, recados para
+aprovar e os comandos que o orquestrador pede para você rodar. Ligue em **Configurações › Celular**, que também
+explica cada passo.
+
+- **Só no Wi-Fi.** O app serve uma página pequena no endereço do Wi-Fi do computador (nunca em VPN, Tailscale ou
+  Docker). Nada passa pela internet nem por servidor de fora.
+- **Ligue com um QR** mostrado nas Configurações: aponte a câmera do celular e a página já abre ligada (ou
+  digite o código de 6 dígitos que fica embaixo). Ele vale 2 minutos e serve uma vez; o celular
+  ganha uma chave só dele, e o computador guarda só o hash. *Desconectar* corta o celular na hora.
+- **Só leitura por padrão.** *Responder pelo celular* e *Rodar comandos pelo celular* são chaves à parte. Os
+  comandos rodam na pasta do orquestrador, como o `!` da caixa de mensagem (sem pedir senha, até 2 minutos), e a
+  saída aparece no celular e na conversa.
+- **Aviso com a tela apagada** pelo app gratuito [ntfy](https://ntfy.sh) do Android: o próprio computador fala o
+  pedaço do protocolo do ntfy que o app usa para assinar, então o aviso também fica no seu Wi-Fi.
+- **Travas** (no modelo do Remote Control do Alethe): 10 códigos ou chaves errados em um minuto bloqueiam o aparelho
+  por 5 minutos, e o acesso desliga sozinho depois de 4 horas sem nenhum celular ligado. A ligação é HTTP comum:
+  use só numa rede em que você confia.
+
 ### ⚙️ Configurações, temas e cores
 
 <img src="docs/images/themes.gif" alt="Temas escuro e claro com cores de destaque diferentes" width="900">
@@ -583,6 +604,8 @@ orquestrador/
 │   ├── janelas.js        o app está na tela? (GNOME, Sway, Hyprland, X11)
 │   ├── workflows.js      motor dos workflows, relógio, vigia de pastas, credenciais
 │   ├── ajudante.js       ponte com o processo do ajudante no desktop
+│   ├── celular-servidor.js  acesso pelo celular: a página só no Wi-Fi, o código de ligar, avisos no formato do ntfy
+│   ├── celular/          a página do celular (HTML, CSS, script)
 │   ├── i18n.js           idioma do processo principal (notificações)
 │   ├── renderer/         a interface do app (HTML, CSS, um script por aba)
 │   │   └── i18n/         catálogo de tradução (português → inglês)
@@ -636,7 +659,8 @@ faltando, a consulta só falha.
   cores; nada de código).
 - Feito com Electron, xterm.js, node-pty, marked, Tiptap e ProseMirror (MIT — o editor de notas vai empacotado em
   `app/renderer/editor.bundle.js`; as licenças estão em [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)),
-  DOMPurify (Apache 2.0 / MPL 2.0) e a fonte Inter (OFL).
+  DOMPurify (Apache 2.0 / MPL 2.0), a fonte Inter (OFL) e o qrcode-generator de Kazuhiko Arase (MIT, copiado em
+  `app/vendor/`).
 - Claude e Claude Code são marcas da Anthropic. Este projeto não é afiliado à Anthropic nem endossado por ela. O
   bichinho clássico em pixel é uma homenagem de fã ao mascote do Claude Code; as outras espécies são desenhos
   originais.

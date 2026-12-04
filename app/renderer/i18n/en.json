@@ -2234,7 +2234,68 @@
     "Desfazer edição": "Undo edit",
     "Por que não enviar? (opcional): vai para o orquestrador": "Why not send it? (optional): goes to the orchestrator",
     "Por que não enviar? (opcional)": "Why not send it? (optional)",
-    "Não enviar, sem motivo": "Don't send, no reason"
+    "Não enviar, sem motivo": "Don't send, no reason",
+    "Celular": "Phone",
+    "Desligado.": "Off.",
+    "Acesso pelo celular": "Phone access",
+    "Ligado: o computador espera o celular no Wi-Fi. Desliga sozinho depois de 4 horas sem nenhum celular ligado.": "On: the computer waits for the phone on Wi-Fi. It turns itself off after 4 hours with no phone connected.",
+    "Ligar um celular": "Connect a phone",
+    "Mostra um QR para a câmera do celular e um código de 6 dígitos. Eles valem 2 minutos e servem uma vez só.": "Shows a QR code for the phone's camera and a 6-digit code. They last 2 minutes and work only once.",
+    "Mostrar código": "Show code",
+    "Aponte a câmera do celular para o QR. Ou, no Chrome do celular, abra": "Point the phone's camera at the QR code. Or, in Chrome on the phone, open",
+    "e digite o código:": "and type the code:",
+    "Celulares ligados": "Connected phones",
+    "\"Desconectar\" corta o acesso daquele celular na hora. Para voltar, ligue de novo com um código novo.": "\"Disconnect\" cuts that phone's access right away. To come back, connect it again with a new code.",
+    "Responder pelo celular": "Answer from the phone",
+    "Desligado: o celular só mostra o que espera por você. Ligado: dá para responder perguntas, permitir ou negar e aprovar recados de lá, como no bichinho.": "Off: the phone only shows what is waiting for you. On: you can answer questions, allow or deny, and approve messages from there, as with the pet.",
+    "Rodar comandos pelo celular": "Run commands from the phone",
+    "Ligado: o celular roda comandos neste computador, na pasta do orquestrador. Vale para os que o orquestrador pede (botão \"Rodar\") e para os que você digita com \"!\". Sem senha e sem programa interativo; cada comando para em 2 minutos. O resultado vai para a conversa do orquestrador, como o \"!\" da caixa.": "On: the phone runs commands on this computer, in the Orchestrator's folder. This covers the ones the Orchestrator asks for (\"Run\" button) and the ones you type with \"!\". No password and no interactive programs; each command stops after 2 minutes. The result goes to the Orchestrator conversation, like the \"!\" in the message box.",
+    "Porta": "Port",
+    "A porta em que o computador espera o celular. Só mude se outro programa já usa esta.": "The port where the computer waits for the phone. Change it only if another program already uses this one.",
+    "Deixe o celular e o computador no mesmo Wi-Fi (o de casa, por exemplo). Fora desse Wi-Fi, o celular não alcança o computador.": "Keep the phone and the computer on the same Wi-Fi (your home network, for example). Outside that Wi-Fi, the phone cannot reach the computer.",
+    "Ligue \"Acesso pelo celular\" e clique em \"Mostrar código\".": "Turn on \"Phone access\" and click \"Show code\".",
+    "No celular, aponte a câmera para o QR que aparece e toque no link: a página abre no Chrome e o celular liga sozinho. Sem câmera, abra o Chrome, digite o endereço que aparece (começa com http://) e depois o código de 6 dígitos.": "On the phone, point the camera at the QR code that shows up and tap the link: the page opens in Chrome and the phone connects by itself. Without the camera, open Chrome, type the address that shows up (it starts with http://) and then the 6-digit code.",
+    "No Chrome, toque no menu ⋮ e em \"Adicionar à tela inicial\". A página passa a abrir como um app, com o bichinho.": "In Chrome, tap the ⋮ menu and \"Add to Home screen\". The page then opens like an app, with the pet.",
+    "Segurança": "Security",
+    "A ligação não é criptografada (HTTP comum). Use só num Wi-Fi em que você confia, como o de casa. Num Wi-Fi público, deixe desligado.": "The connection is not encrypted (plain HTTP). Use it only on a Wi-Fi you trust, like your home network. On public Wi-Fi, keep it off.",
+    "Cada celular tem a sua chave, e o computador guarda só uma impressão dela. Quem não tem a chave não vê nada.": "Each phone has its own key, and the computer keeps only a fingerprint of it. Without the key, nothing is visible.",
+    "10 códigos ou chaves errados em 1 minuto bloqueiam aquele aparelho por 5 minutos.": "10 wrong codes or keys within 1 minute block that device for 5 minutes.",
+    "Pergunta com senha ou dado secreto não aparece para responder no celular: só no computador.": "Questions with a password or secret data cannot be answered on the phone: only on the computer.",
+    "Com \"Rodar comandos pelo celular\" ligado, quem tiver o seu celular desbloqueado pode rodar comandos neste computador. Ligue só se precisar.": "With \"Run commands from the phone\" on, anyone holding your unlocked phone can run commands on this computer. Turn it on only if you need it.",
+    "O endereço do computador pode mudar quando o roteador reinicia. Se o celular perder a ligação, ligue de novo com um código novo.": "The computer's address may change when the router restarts. If the phone loses the connection, connect it again with a new code.",
+    "Ligando…": "Turning on…",
+    "Venceu. Clique em \"Mostrar código\" de novo.": "Expired. Click \"Show code\" again.",
+    "Nenhum celular ligado.": "No phone connected.",
+    "ligue o celular nas Configurações primeiro": "turn on phone access in Settings first",
+    "Desconectar": "Disconnect",
+    "Se o celular não abrir a página, o firewall do computador pode estar barrando a porta (a 47819, se você não mudou). Libere essa porta só para a rede de casa.": "If the phone cannot open the page, the computer's firewall may be blocking the port (47819, unless you changed it). Allow that port for your home network only.",
+    "Responda pelo celular o que espera por você no app, no mesmo Wi-Fi deste computador. Nada passa pela internet.": "Answer from your phone what is waiting for you in the app, on the same Wi-Fi as this computer. Nothing goes through the internet.",
+    "Como funciona": "How it works",
+    "O passo a passo para ligar o celular, os avisos com a tela apagada, o que cada chave libera e os cuidados de segurança.": "Step by step to connect the phone, alerts with the screen off, what each switch allows and the security precautions.",
+    "Ver explicação": "See explanation",
+    "Celular: como funciona": "Phone: how it works",
+    "O que é": "What it is",
+    "Uma página para o celular, servida por este computador só pelo Wi-Fi. Ela mostra o que espera por você no app e deixa responder de lá, como o bichinho faz na área de trabalho. Nada passa pela internet nem por servidor de fora: o celular fala direto com este computador.": "A page for your phone, served by this computer over Wi-Fi only. It shows what is waiting for you in the app and lets you answer from there, like the pet does on the desktop. Nothing goes through the internet or an outside server: the phone talks straight to this computer.",
+    "O que aparece no celular": "What shows up on the phone",
+    "Perguntas do orquestrador e dos agentes, com o texto e as imagens que o Claude mostrou logo antes da pergunta.": "Questions from the Orchestrator and the agents, with the text and images Claude showed right before the question.",
+    "Pedidos de permissão: Permitir ou Negar.": "Permission requests: Allow or Deny.",
+    "Recados para aprovar: Enviar ou Não enviar. Para mudar o texto antes de enviar, use o computador.": "Messages to approve: Send or Don't send. To change the text before sending, use the computer.",
+    "Comandos que o orquestrador pede para você rodar, com o botão \"Rodar este no computador\".": "Commands the Orchestrator asks you to run, with the \"Run this on the computer\" button.",
+    "Uma caixa \"!\" no pé da tela, para rodar um comando seu no computador.": "A \"!\" box at the bottom of the screen, to run a command of your own on the computer.",
+    "Como ligar o celular": "How to connect the phone",
+    "Avisos com a tela apagada": "Alerts with the screen off",
+    "Instale o app ntfy (gratuito, na Play Store).": "Install the ntfy app (free, on the Play Store).",
+    "Na página do celular, toque em \"Ativar avisos\". O ntfy abre e pede para assinar: confirme.": "On the phone page, tap \"Turn on alerts\". ntfy opens and asks to subscribe: confirm.",
+    "O aviso chega quando algo espera por você há 15 segundos e o app do computador não está em uso. Tocar no aviso abre o pedido na página. O aviso diz só o tipo do pedido (por exemplo, \"O orquestrador tem uma pergunta para você\"); o conteúdo só aparece na página, com a chave do celular.": "The alert arrives when something has been waiting for you for 15 seconds and the app on the computer is not in use. Tapping it opens the request on the page. The alert only says the kind of request (for example, \"The Orchestrator has a question for you\"); the content only shows on the page, with the phone's key.",
+    "Responder e rodar comandos": "Answering and running commands",
+    "Sem as chaves \"Responder pelo celular\" e \"Rodar comandos pelo celular\", o celular só mostra. Ligue as duas, ou só a que precisar.": "Without the \"Answer from the phone\" and \"Run commands from the phone\" switches, the phone only shows. Turn on both, or just the one you need.",
+    "Os comandos rodam na pasta do orquestrador, como o \"!\" da caixa de mensagem: sem pedir senha, sem programa interativo e por até 2 minutos. A saída aparece no celular e vai para a conversa do orquestrador, que a vê na sua próxima mensagem. Comando com sudo ou que pede login, rode no computador.": "Commands run in the Orchestrator's folder, like the \"!\" in the message box: no password prompts, no interactive programs and for up to 2 minutes. The output shows on the phone and goes to the Orchestrator conversation, which sees it with your next message. Run commands that need sudo or a login on the computer.",
+    "Sem nenhum celular ligado por 4 horas, o acesso desliga sozinho. \"Desconectar\" corta um celular na hora.": "With no phone connected for 4 hours, access turns itself off. \"Disconnect\" cuts a phone off right away.",
+    "Se não funcionar": "If it does not work",
+    "O celular está no mesmo Wi-Fi? Nos dados móveis, ele não alcança o computador.": "Is the phone on the same Wi-Fi? On mobile data, it cannot reach the computer.",
+    "O QR e o código valem 2 minutos. Se venceram, clique em \"Mostrar código\" de novo.": "The QR code and the 6-digit code last 2 minutes. If they expired, click \"Show code\" again.",
+    "Errou o código 10 vezes? Espere 5 minutos e tente de novo.": "Got the code wrong 10 times? Wait 5 minutes and try again.",
+    "QR para ligar o celular": "QR code to connect the phone"
   },
   "padroes": [
     [
@@ -3688,6 +3749,22 @@
     [
       "^(\\d+) na fila$",
       "$1 waiting"
+    ],
+    [
+      "^Ligado: o celular abre (\\S+) no mesmo Wi-Fi\\.$",
+      "On: the phone opens $1 on the same Wi-Fi."
+    ],
+    [
+      "^Vale por mais (\\d+:\\d+)\\.$",
+      "Valid for $1 more."
+    ],
+    [
+      "^· ligado em (.+) · visto em (.+)$",
+      "· connected on $1 · last seen $2"
+    ],
+    [
+      "^· ligado em (.+)$",
+      "· connected on $1"
     ]
   ]
 }

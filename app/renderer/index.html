@@ -433,6 +433,7 @@
             <button type="button" role="tab" id="config-aba-aparencia" data-secao-config="aparencia" aria-controls="config-sec-aparencia" aria-selected="false" tabindex="-1">Aparência</button>
             <button type="button" role="tab" id="config-aba-idioma" data-secao-config="idioma" aria-controls="config-sec-idioma" aria-selected="false" tabindex="-1">Idioma · Language</button>
             <button type="button" role="tab" id="config-aba-notificacoes" data-secao-config="notificacoes" aria-controls="config-sec-notificacoes" aria-selected="false" tabindex="-1">Notificações</button>
+            <button type="button" role="tab" id="config-aba-celular" data-secao-config="celular" aria-controls="config-sec-celular" aria-selected="false" tabindex="-1">Celular</button>
             <button type="button" role="tab" id="config-aba-orquestracao" data-secao-config="orquestracao" aria-controls="config-sec-orquestracao" aria-selected="false" tabindex="-1">Orquestração</button>
             <button type="button" role="tab" id="config-aba-ias" data-secao-config="ias" aria-controls="config-sec-ias" aria-selected="false" tabindex="-1">IAs conectadas (CLI)</button>
             <button type="button" role="tab" id="config-aba-projetos" data-secao-config="projetos" aria-controls="config-sec-projetos" aria-selected="false" tabindex="-1">Projetos e agentes</button>
@@ -484,6 +485,49 @@
             <div class="config-linha">
               <div><strong>Ajudante traz a pergunta</strong><span>O bichinho vem à tela com a pergunta para você responder ali, quando o app está fora de foco.</span></div>
               <label class="chave"><input type="checkbox" data-cfg="notificacoes.ajudante"><span></span></label>
+            </div>
+          </div>
+          <div class="config-painel" role="tabpanel" id="config-sec-celular" data-secao="celular" aria-labelledby="config-aba-celular" tabindex="-1" hidden>
+            <h3 class="config-secao">Celular</h3>
+            <p class="nota">Responda pelo celular o que espera por você no app, no mesmo Wi-Fi deste computador. Nada passa pela internet.</p>
+            <div class="config-linha">
+              <div><strong>Como funciona</strong><span>O passo a passo para ligar o celular, os avisos com a tela apagada, o que cada chave libera e os cuidados de segurança.</span></div>
+              <button type="button" class="botao secundario" id="config-celular-ajuda">Ver explicação</button>
+            </div>
+            <div class="config-linha">
+              <div><strong>Situação</strong><span id="config-celular-estado">Desligado.</span></div>
+            </div>
+            <div class="config-linha">
+              <div><strong>Acesso pelo celular</strong><span>Ligado: o computador espera o celular no Wi-Fi. Desliga sozinho depois de 4 horas sem nenhum celular ligado.</span></div>
+              <label class="chave"><input type="checkbox" data-cfg="celularLigado"><span></span></label>
+            </div>
+            <div class="config-linha">
+              <div><strong>Ligar um celular</strong><span>Mostra um QR para a câmera do celular e um código de 6 dígitos. Eles valem 2 minutos e servem uma vez só.</span></div>
+              <button type="button" class="botao secundario" id="config-celular-parear">Mostrar código</button>
+            </div>
+            <div class="config-celular-codigo" id="config-celular-codigo" hidden>
+              <img class="config-celular-qr" id="config-celular-qr" alt="QR para ligar o celular">
+              <div>
+                <p>Aponte a câmera do celular para o QR. Ou, no Chrome do celular, abra <code id="config-celular-endereco"></code> e digite o código:</p>
+                <p class="config-celular-numero" id="config-celular-numero" data-sem-traducao></p>
+                <p class="nota" id="config-celular-vale"></p>
+              </div>
+            </div>
+            <div class="config-linha config-coluna">
+              <div><strong>Celulares ligados</strong><span>"Desconectar" corta o acesso daquele celular na hora. Para voltar, ligue de novo com um código novo.</span></div>
+              <ul class="config-celular-lista" id="config-celular-aparelhos"></ul>
+            </div>
+            <div class="config-linha">
+              <div><strong>Responder pelo celular</strong><span>Desligado: o celular só mostra o que espera por você. Ligado: dá para responder perguntas, permitir ou negar e aprovar recados de lá, como no bichinho.</span></div>
+              <label class="chave"><input type="checkbox" data-cfg="celularResponder"><span></span></label>
+            </div>
+            <div class="config-linha">
+              <div><strong>Rodar comandos pelo celular</strong><span>Ligado: o celular roda comandos neste computador, na pasta do orquestrador. Vale para os que o orquestrador pede (botão "Rodar") e para os que você digita com "!". Sem senha e sem programa interativo; cada comando para em 2 minutos. O resultado vai para a conversa do orquestrador, como o "!" da caixa.</span></div>
+              <label class="chave"><input type="checkbox" data-cfg="celularComandos"><span></span></label>
+            </div>
+            <div class="config-linha">
+              <div><strong>Porta</strong><span>A porta em que o computador espera o celular. Só mude se outro programa já usa esta.</span></div>
+              <input class="campo-config mono" data-cfg="celularPorta" inputmode="numeric" placeholder="47819" spellcheck="false">
             </div>
           </div>
           <div class="config-painel" role="tabpanel" id="config-sec-orquestracao" data-secao="orquestracao" aria-labelledby="config-aba-orquestracao" tabindex="-1" hidden>
@@ -808,6 +852,64 @@
         </div>
       </div>
       <p class="config-arquivo" id="config-arquivo"></p>
+    </section>
+  </div>
+
+  <div id="celular-ajuda" class="config-fundo celular-ajuda-fundo" hidden>
+    <section class="config celular-ajuda" role="dialog" aria-modal="true" aria-labelledby="celular-ajuda-titulo">
+      <header><strong id="celular-ajuda-titulo">Celular: como funciona</strong>
+        <button id="fechar-celular-ajuda" class="botao-icone" type="button" aria-label="Fechar">✕</button></header>
+      <div class="celular-ajuda-corpo">
+        <h3>O que é</h3>
+        <p>Uma página para o celular, servida por este computador só pelo Wi-Fi. Ela mostra o que espera por você no app e deixa responder de lá, como o bichinho faz na área de trabalho. Nada passa pela internet nem por servidor de fora: o celular fala direto com este computador.</p>
+
+        <h3>O que aparece no celular</h3>
+        <ul>
+          <li>Perguntas do orquestrador e dos agentes, com o texto e as imagens que o Claude mostrou logo antes da pergunta.</li>
+          <li>Pedidos de permissão: Permitir ou Negar.</li>
+          <li>Recados para aprovar: Enviar ou Não enviar. Para mudar o texto antes de enviar, use o computador.</li>
+          <li>Comandos que o orquestrador pede para você rodar, com o botão "Rodar este no computador".</li>
+          <li>Uma caixa "!" no pé da tela, para rodar um comando seu no computador.</li>
+        </ul>
+
+        <h3>Como ligar o celular</h3>
+        <ol>
+          <li>Deixe o celular e o computador no mesmo Wi-Fi (o de casa, por exemplo). Fora desse Wi-Fi, o celular não alcança o computador.</li>
+          <li>Ligue "Acesso pelo celular" e clique em "Mostrar código".</li>
+          <li>No celular, aponte a câmera para o QR que aparece e toque no link: a página abre no Chrome e o celular liga sozinho. Sem câmera, abra o Chrome, digite o endereço que aparece (começa com http://) e depois o código de 6 dígitos.</li>
+          <li>No Chrome, toque no menu ⋮ e em "Adicionar à tela inicial". A página passa a abrir como um app, com o bichinho.</li>
+        </ol>
+
+        <h3>Avisos com a tela apagada</h3>
+        <ol>
+          <li>Instale o app ntfy (gratuito, na Play Store).</li>
+          <li>Na página do celular, toque em "Ativar avisos". O ntfy abre e pede para assinar: confirme.</li>
+        </ol>
+        <p>O aviso chega quando algo espera por você há 15 segundos e o app do computador não está em uso. Tocar no aviso abre o pedido na página. O aviso diz só o tipo do pedido (por exemplo, "O orquestrador tem uma pergunta para você"); o conteúdo só aparece na página, com a chave do celular.</p>
+
+        <h3>Responder e rodar comandos</h3>
+        <p>Sem as chaves "Responder pelo celular" e "Rodar comandos pelo celular", o celular só mostra. Ligue as duas, ou só a que precisar.</p>
+        <p>Os comandos rodam na pasta do orquestrador, como o "!" da caixa de mensagem: sem pedir senha, sem programa interativo e por até 2 minutos. A saída aparece no celular e vai para a conversa do orquestrador, que a vê na sua próxima mensagem. Comando com sudo ou que pede login, rode no computador.</p>
+
+        <h3>Segurança</h3>
+        <ul>
+          <li>A ligação não é criptografada (HTTP comum). Use só num Wi-Fi em que você confia, como o de casa. Num Wi-Fi público, deixe desligado.</li>
+          <li>Cada celular tem a sua chave, e o computador guarda só uma impressão dela. Quem não tem a chave não vê nada.</li>
+          <li>10 códigos ou chaves errados em 1 minuto bloqueiam aquele aparelho por 5 minutos.</li>
+          <li>Pergunta com senha ou dado secreto não aparece para responder no celular: só no computador.</li>
+          <li>Com "Rodar comandos pelo celular" ligado, quem tiver o seu celular desbloqueado pode rodar comandos neste computador. Ligue só se precisar.</li>
+          <li>Sem nenhum celular ligado por 4 horas, o acesso desliga sozinho. "Desconectar" corta um celular na hora.</li>
+        </ul>
+
+        <h3>Se não funcionar</h3>
+        <ul>
+          <li>O celular está no mesmo Wi-Fi? Nos dados móveis, ele não alcança o computador.</li>
+          <li>O QR e o código valem 2 minutos. Se venceram, clique em "Mostrar código" de novo.</li>
+          <li>Se o celular não abrir a página, o firewall do computador pode estar barrando a porta (a 47819, se você não mudou). Libere essa porta só para a rede de casa.</li>
+          <li>O endereço do computador pode mudar quando o roteador reinicia. Se o celular perder a ligação, ligue de novo com um código novo.</li>
+          <li>Errou o código 10 vezes? Espere 5 minutos e tente de novo.</li>
+        </ul>
+      </div>
     </section>
   </div>
 
