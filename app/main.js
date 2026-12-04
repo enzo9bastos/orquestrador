@@ -326,7 +326,9 @@ ipcMain.handle('arquivos:escolher', async () => {
 ipcMain.handle('notas:vigiar', (_e, i, rel) => notas.vigiar(i, rel, (m) => janela && janela.webContents.send('notas:mudou', m)));
 
 // --- conversas (orquestrador e avulsas) -----------------------------------
-conversa.ligar((canal, dado) => enviar(canal, dado), { lote: true });
+// O chat no celular (celular-chat.js) também acompanha o que vai para a tela das conversas.
+let daTelaCelular = null;
+conversa.ligar((canal, dado) => { enviar(canal, dado); if (daTelaCelular) daTelaCelular(canal, dado); }, { lote: true });
 // Pasta de projeto com agente em container (devcontainer): o agente escreve na pasta a qualquer
 // momento, então o cartão de confiança da pasta não guarda o aceite em disco (confianca.js).
 // A lista vem do Docker: o rótulo de cada container diz a pasta do projeto no computador.
@@ -647,7 +649,17 @@ ipcMain.handle('config:gravar', (_e, mudancas) => {
 let celular = null;
 function ligarCelular() {
   celular = require('./celular-servidor').criar({
-    ajustes: () => { const c = config.ler(); return { ligado: c.celularLigado === true, responder: c.celularResponder === true, comandos: c.celularComandos === true, porta: c.celularPorta }; },
+    ajustes: () => { const c = config.ler(); return { ligado: c.celularLigado === true, responder: c.celularResponder === true, comandos: c.celularComandos === true, conversar: c.celularConversar === true, porta: c.celularPorta }; },
+    conversas: () => conversa.lista(),
+    // Mensagem do celular: o mesmo caminho da caixa de texto do app (fila se estiver trabalhando).
+    mandar: (id, texto, imagens) => {
+      ajudante.limparAcoes(id);
+      const imgs = (Array.isArray(imagens) ? imagens : []).filter((i) => i && TIPOS_IMAGEM.includes(i.tipo) && typeof i.dados === 'string' && i.dados.length < 7_000_000).slice(0, 6);
+      const t = typeof texto === 'string' ? texto.trim() : '';
+      if (!t && !imgs.length) return false;
+      return conversa.daCaixa(id, t, imgs, null, {});
+    },
+    interromper: (id) => conversa.interromper(id),
     pendencias: () => ajudante.atuaisLista(),
     responder: (id, r) => ajudante.resolver({ id, ...r }),
     eventos: (id) => conversa.eventos(id),
@@ -663,6 +675,7 @@ function ligarCelular() {
     mudou: (e) => enviar('celular:estado', e),
     desligarSozinho: () => config.gravar({ celularLigado: false }),
   }, process.env.ORQ_APP_E2E === '1' && process.env.ORQ_CELULAR_LOCAL === '1' ? { endereco: '127.0.0.1', portaFixa: 0, esperaAviso: 300 } : {});
+  daTelaCelular = celular.daTela;
   celular.ligar();
 }
 ipcMain.handle('celular:estado', () => (celular ? celular.estado() : null));

@@ -402,19 +402,21 @@ texto, os anexos, os cartões dos agentes).
 
 ### 📱 No celular
 
-Responda pelo celular o que espera por você, no mesmo Wi-Fi do computador: perguntas do orquestrador e dos
-agentes (com o texto e as imagens que ele mostrou logo antes da pergunta), pedidos de permissão, recados para
-aprovar e os comandos que o orquestrador pede para você rodar. Ligue em **Configurações › Celular**, que também
-explica cada passo.
+As conversas do app no celular, ao vivo, no mesmo Wi-Fi do computador: o orquestrador e as outras conversas,
+com o texto do Claude chegando aos poucos, as imagens e vídeos que ele mostra, uma linha por ferramenta e a caixa
+de mensagem (com foto e `!comando`). O que espera por você vem junto: perguntas (com o texto e as imagens que o
+Claude mostrou logo antes), pedidos de permissão, recados para aprovar e os comandos que o orquestrador pede para
+você rodar. Ligue em **Configurações › Celular**, que também explica cada passo.
 
 - **Só no Wi-Fi.** O app serve uma página pequena no endereço do Wi-Fi do computador (nunca em VPN, Tailscale ou
   Docker). Nada passa pela internet nem por servidor de fora.
 - **Ligue com um QR** mostrado nas Configurações: aponte a câmera do celular e a página já abre ligada (ou
   digite o código de 6 dígitos que fica embaixo). Ele vale 2 minutos e serve uma vez; o celular
   ganha uma chave só dele, e o computador guarda só o hash. *Desconectar* corta o celular na hora.
-- **Só leitura por padrão.** *Responder pelo celular* e *Rodar comandos pelo celular* são chaves à parte. Os
-  comandos rodam na pasta do orquestrador, como o `!` da caixa de mensagem (sem pedir senha, até 2 minutos), e a
-  saída aparece no celular e na conversa.
+- **Só leitura por padrão.** *Responder pelo celular*, *Conversar pelo celular* (mandar mensagem e foto, parar o
+  Claude) e *Rodar comandos pelo celular* são chaves à parte. A mensagem do celular vai como a da caixa do app
+  (na fila enquanto o Claude trabalha); os comandos rodam na pasta daquela conversa, como o `!` da caixa de
+  mensagem (sem pedir senha, até 2 minutos).
 - **Aviso com a tela apagada** pelo app gratuito [ntfy](https://ntfy.sh) do Android: o próprio computador fala o
   pedaço do protocolo do ntfy que o app usa para assinar, então o aviso também fica no seu Wi-Fi.
 - **Travas** (no modelo do Remote Control do Alethe): 10 códigos ou chaves errados em um minuto bloqueiam o aparelho
@@ -605,6 +607,7 @@ orquestrador/
 │   ├── workflows.js      motor dos workflows, relógio, vigia de pastas, credenciais
 │   ├── ajudante.js       ponte com o processo do ajudante no desktop
 │   ├── celular-servidor.js  acesso pelo celular: a página só no Wi-Fi, o código de ligar, avisos no formato do ntfy
+│   ├── celular-chat.js   as conversas para o celular: só o que é novo viaja, o texto do Claude aos poucos
 │   ├── celular/          a página do celular (HTML, CSS, script)
 │   ├── i18n.js           idioma do processo principal (notificações)
 │   ├── renderer/         a interface do app (HTML, CSS, um script por aba)

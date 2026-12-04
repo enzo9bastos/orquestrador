@@ -18,8 +18,8 @@ const cel = require('../../celular-servidor');
 async function novo({ ajustes = {}, pendencias = [], eventos = {}, emFoco = false, espera = 30 } = {}) {
   process.env.HOME = pastaTemporaria('orq-celular-'); // cada servidor com os seus celulares
   let t = 1_800_000_000_000;
-  const anotado = { responder: [], rodar: [], parar: [], desligouSozinho: 0 };
-  const a = { ligado: true, responder: false, comandos: false, porta: 0, ...ajustes };
+  const anotado = { responder: [], rodar: [], parar: [], mandar: [], interromper: [], desligouSozinho: 0 };
+  const a = { ligado: true, responder: false, comandos: false, conversar: false, porta: 0, ...ajustes };
   const lista = { atual: pendencias };
   const s = cel.criar({
     ajustes: () => a,
@@ -32,7 +32,10 @@ async function novo({ ajustes = {}, pendencias = [], eventos = {}, emFoco = fals
     aparencia: () => ({ visual: { cor: 'azul' }, tema: 'dark' }),
     appEmFoco: () => emFoco,
     desligarSozinho: () => { anotado.desligouSozinho++; a.ligado = false; },
-  }, { endereco: '127.0.0.1', portaFixa: 0, agora: () => t, esperaAviso: espera });
+    conversas: () => Object.keys(eventos).map((id) => ({ id, titulo: id === 'orquestrador' ? 'Orquestrador' : `Conversa ${id}`, orquestrador: id === 'orquestrador', motor: 'claude', ocupado: false, pedidos: 0, pasta: '~' })),
+    mandar: (id, texto, imagens) => { anotado.mandar.push([id, texto, imagens]); return { enviada: true }; },
+    interromper: (id) => { anotado.interromper.push(id); return true; },
+  }, { endereco: '127.0.0.1', portaFixa: 0, agora: () => t, esperaAviso: espera, esperaChat: 400 });
   const e = await s.ligar();
   const base = e.url;
   const host = base.replace('http://', '');
@@ -286,6 +289,72 @@ test('celular: ligado 4 horas sem nenhum celular, desliga sozinho', async () => 
     c.s._vigiar();
     assert.strictEqual(c.s.estado().ouvindo, false);
     assert.strictEqual(c.anotado.desligouSozinho, 1);
+  } finally { c.fim(); }
+});
+
+// Pedido de 04/12 ("tipo um remoteplay, o chat no celular mesmo"): as conversas inteiras no celular.
+test('celular › chat: a lista de conversas, a conversa em pedaços, a espera pela novidade e a imagem colada', async () => {
+  const orq = [{ tipo: 'user', local: true, message: { role: 'user', content: [{ type: 'text', text: 'olha a tela' }, { type: 'image', source: { media_type: 'image/png', data: 'iVBORw0KGgo=' } }] } },
+    { tipo: 'assistant', message: { content: [{ type: 'text', text: 'Vi.' }] } }];
+  const c = await novo({ eventos: { orquestrador: orq, outra: [] } });
+  try {
+    const chave = await c.parear();
+    const e = (await c.pedir('/api/estado', { chave })).json;
+    assert.deepStrictEqual(e.conversas.map((x) => x.titulo), ['Orquestrador', 'Conversa outra']);
+    assert.strictEqual(e.podeConversar, false);
+    assert.strictEqual((await c.pedir('/api/conversa?id=orquestrador')).status, 401, 'sem chave, nada');
+    assert.strictEqual((await c.pedir('/api/conversa?id=nao-existe', { chave })).status, 404);
+    const r1 = (await c.pedir('/api/conversa?id=orquestrador', { chave })).json;
+    assert.strictEqual(r1.refazer, true);
+    assert.deepStrictEqual(r1.itens.map((x) => x.k), ['eu', 'claude']);
+    assert.strictEqual(r1.conversa.titulo, 'Orquestrador');
+    // A imagem colada sai por ficha, da memória, com o tipo certo.
+    const img = await c.pedir(r1.itens[0].imagens[0], { chave });
+    assert.strictEqual(img.status, 200);
+    assert.strictEqual(img.cab['content-type'], 'image/png');
+    // Nada novo: o pedido espera; chegou o texto parcial, ela volta com ele.
+    const q = `/api/conversa?id=orquestrador&depois=${r1.ultimo}&tem=${r1.tem}&v=${r1.v}`;
+    const t0 = Date.now();
+    const espera = c.pedir(q, { chave });
+    setTimeout(() => c.s.daTela('conversa:lote', { id: 'orquestrador', itens: [['conversa:parcial', 'Escreven']] }), 120);
+    const r2 = (await espera).json;
+    assert.ok(Date.now() - t0 >= 100, 'esperou a novidade');
+    assert.strictEqual(r2.parcial, 'Escreven');
+    assert.deepStrictEqual(r2.itens, []);
+    // A mensagem fecha: vem como item, e o parcial some.
+    orq.push({ tipo: 'assistant', message: { content: [{ type: 'text', text: 'Escrevendo pronto.' }] } });
+    c.s.daTela('conversa:lote', { id: 'orquestrador', itens: [['conversa:evento', orq[2]]] });
+    const r3 = (await c.pedir(`/api/conversa?id=orquestrador&depois=${r2.ultimo}&tem=${r2.tem}`, { chave })).json;
+    assert.deepStrictEqual(r3.itens.map((x) => x.texto), ['Escrevendo pronto.']);
+    assert.strictEqual(r3.parcial, '');
+    // Sem novidade nenhuma, a espera termina no prazo e volta vazia.
+    const r4 = (await c.pedir(`/api/conversa?id=orquestrador&depois=${r3.ultimo}&tem=${r3.tem}&v=${r3.v}`, { chave })).json;
+    assert.deepStrictEqual(r4.itens, []);
+  } finally { c.fim(); }
+});
+
+test('celular › chat: mandar mensagem e parar só com "Conversar pelo celular" ligado; "!" roda na conversa aberta', async () => {
+  const c = await novo({ eventos: { orquestrador: [], outra: [] } });
+  try {
+    const chave = await c.parear();
+    const msg = { conversa: 'outra', texto: 'oi do celular', imagens: [{ tipo: 'image/jpeg', dados: 'AAAA' }] };
+    assert.strictEqual((await c.pedir('/api/mandar', { metodo: 'POST', corpo: msg, chave })).status, 403);
+    assert.strictEqual((await c.pedir('/api/interromper', { metodo: 'POST', corpo: { conversa: 'outra' }, chave })).status, 403);
+    assert.deepStrictEqual(c.anotado.mandar, []);
+    c.a.conversar = true;
+    assert.strictEqual((await c.pedir('/api/mandar', { metodo: 'POST', corpo: { ...msg, conversa: 'nao-existe' }, chave })).status, 404);
+    assert.deepStrictEqual((await c.pedir('/api/mandar', { metodo: 'POST', corpo: msg, chave })).json, { ok: true, enviada: true });
+    assert.deepStrictEqual(c.anotado.mandar, [['outra', 'oi do celular', [{ tipo: 'image/jpeg', dados: 'AAAA' }]]]);
+    assert.deepStrictEqual((await c.pedir('/api/interromper', { metodo: 'POST', corpo: { conversa: 'outra' }, chave })).json, { ok: true });
+    assert.deepStrictEqual(c.anotado.interromper, ['outra']);
+    // Foto grande passa (até 12 MB); o resto continua com o limite pequeno.
+    const grande = 'A'.repeat(2 * 1024 * 1024);
+    assert.strictEqual((await c.pedir('/api/mandar', { metodo: 'POST', corpo: { ...msg, imagens: [{ tipo: 'image/jpeg', dados: grande }] }, chave })).status, 200);
+    // "!" no chat de uma conversa roda nela (com "Rodar comandos" ligado).
+    c.a.comandos = true;
+    await c.pedir('/api/rodar', { metodo: 'POST', corpo: { comando: 'ls', conversa: 'outra' }, chave });
+    assert.deepStrictEqual(c.anotado.rodar.at(-1), ['ls', 'outra']);
+    assert.strictEqual((await c.pedir('/api/rodar', { metodo: 'POST', corpo: { comando: 'ls', conversa: 'nao-existe' }, chave })).status, 404);
   } finally { c.fim(); }
 });
 

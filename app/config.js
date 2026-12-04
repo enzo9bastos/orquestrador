@@ -119,6 +119,7 @@ const PADRAO = {
   celularLigado: false,
   celularResponder: false,
   celularComandos: false,
+  celularConversar: false,
   celularPorta: 47819,
 
   // Canal entre orquestradores de computadores diferentes (canal.js), por um
@@ -292,7 +293,7 @@ function validar(m) {
       case 'iaOrquestrador': case 'iaAgentes': aceitar(k, ias.IDS.includes(v), v); break;
       case 'iasCaminhos': { const c = caminhosIas(v); aceitar(k, !!c, c); break; }
       case 'detectarFerramentas': aceitar(k, typeof v === 'boolean', v); break;
-      case 'celularLigado': case 'celularResponder': case 'celularComandos': aceitar(k, typeof v === 'boolean', v); break;
+      case 'celularLigado': case 'celularResponder': case 'celularComandos': case 'celularConversar': aceitar(k, typeof v === 'boolean', v); break;
       case 'celularPorta': aceitar(k, Number.isInteger(Number(v)) && Number(v) >= 1024 && Number(v) <= 65535, Number(v)); break;
       case 'canalServidor': aceitar(k, !texto(v) || /^https?:\/\/[^\s]+$/.test(texto(v)), texto(v).replace(/\/+$/, '') || null); break;
       case 'canalArquivoCliente': aceitar(k, true, texto(v) || '~/.config/ntfy/client.yml'); break;

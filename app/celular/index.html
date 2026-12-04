@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101114">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'">
   <title>Orquestrador</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icone-192.png">
@@ -22,13 +22,24 @@
 
   <main id="lista" aria-live="polite"></main>
 
-  <form id="rodar" class="rodar" hidden>
-    <label for="rodar-texto" class="rotulo">Rodar no computador</label>
-    <div class="rodar-linha">
-      <input id="rodar-texto" type="text" placeholder="!comando" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
-      <button type="submit" class="botao primario">Rodar</button>
-    </div>
-  </form>
+  <section id="chat" hidden aria-label="Conversa">
+    <header class="detalhe-topo chat-topo">
+      <button type="button" class="voltar" id="chat-voltar" aria-label="Voltar">‹</button>
+      <div class="chat-titulo"><strong id="chat-nome"></strong><span class="nota" id="chat-situacao"></span></div>
+      <button type="button" class="botao perigo chat-parar" id="chat-parar" hidden>Parar</button>
+    </header>
+    <div id="chat-msgs" class="chat-msgs" aria-live="polite"></div>
+    <div id="chat-pedidos" class="chat-pedidos"></div>
+    <form id="chat-form" class="chat-form">
+      <div id="chat-anexos" class="chat-anexos" hidden></div>
+      <div class="chat-linha">
+        <label class="botao chat-foto" id="chat-foto-rotulo" title="Mandar foto" aria-label="Mandar foto">📷<input id="chat-foto" type="file" accept="image/*" multiple hidden></label>
+        <textarea id="chat-texto" rows="1" placeholder="Mensagem (ou !comando)" enterkeyhint="send"></textarea>
+        <button type="submit" class="botao primario chat-enviar" aria-label="Enviar">➤</button>
+      </div>
+      <p class="nota chat-dica" id="chat-dica" hidden></p>
+    </form>
+  </section>
 
   <section id="detalhe" hidden aria-label="Pedido">
     <header class="detalhe-topo">
@@ -51,6 +62,8 @@
     <p class="nota">O celular e o computador precisam estar no mesmo Wi-Fi.</p>
   </section>
 
+  <script src="marked.js"></script>
+  <script src="purify.js"></script>
   <script src="pet-visual.js"></script>
   <script src="celular.js"></script>
 </body>

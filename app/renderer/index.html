@@ -489,9 +489,9 @@
           </div>
           <div class="config-painel" role="tabpanel" id="config-sec-celular" data-secao="celular" aria-labelledby="config-aba-celular" tabindex="-1" hidden>
             <h3 class="config-secao">Celular</h3>
-            <p class="nota">Responda pelo celular o que espera por você no app, no mesmo Wi-Fi deste computador. Nada passa pela internet.</p>
+            <p class="nota">As conversas do app no celular, ao vivo, e o que espera por você, no mesmo Wi-Fi deste computador. Nada passa pela internet.</p>
             <div class="config-linha">
-              <div><strong>Como funciona</strong><span>O passo a passo para ligar o celular, os avisos com a tela apagada, o que cada chave libera e os cuidados de segurança.</span></div>
+              <div><strong>Como funciona</strong><span>O passo a passo para ligar o celular, o chat, os avisos com a tela apagada, o que cada chave libera e os cuidados de segurança.</span></div>
               <button type="button" class="botao secundario" id="config-celular-ajuda">Ver explicação</button>
             </div>
             <div class="config-linha">
@@ -522,7 +522,11 @@
               <label class="chave"><input type="checkbox" data-cfg="celularResponder"><span></span></label>
             </div>
             <div class="config-linha">
-              <div><strong>Rodar comandos pelo celular</strong><span>Ligado: o celular roda comandos neste computador, na pasta do orquestrador. Vale para os que o orquestrador pede (botão "Rodar") e para os que você digita com "!". Sem senha e sem programa interativo; cada comando para em 2 minutos. O resultado vai para a conversa do orquestrador, como o "!" da caixa.</span></div>
+              <div><strong>Conversar pelo celular</strong><span>Desligado: o celular só lê as conversas. Ligado: dá para mandar mensagens (com foto) e parar o Claude de lá, como na caixa de mensagem do app.</span></div>
+              <label class="chave"><input type="checkbox" data-cfg="celularConversar"><span></span></label>
+            </div>
+            <div class="config-linha">
+              <div><strong>Rodar comandos pelo celular</strong><span>Ligado: o celular roda comandos neste computador. Vale para os que o orquestrador pede (botão "Rodar") e para os que você digita com "!" no chat, na pasta daquela conversa. Sem senha e sem programa interativo; cada comando para em 2 minutos. O resultado aparece na conversa, como o "!" da caixa.</span></div>
               <label class="chave"><input type="checkbox" data-cfg="celularComandos"><span></span></label>
             </div>
             <div class="config-linha">
@@ -861,15 +865,16 @@
         <button id="fechar-celular-ajuda" class="botao-icone" type="button" aria-label="Fechar">✕</button></header>
       <div class="celular-ajuda-corpo">
         <h3>O que é</h3>
-        <p>Uma página para o celular, servida por este computador só pelo Wi-Fi. Ela mostra o que espera por você no app e deixa responder de lá, como o bichinho faz na área de trabalho. Nada passa pela internet nem por servidor de fora: o celular fala direto com este computador.</p>
+        <p>Uma página para o celular, servida por este computador só pelo Wi-Fi. Ela mostra as conversas do app ao vivo, como na tela do computador, e o que espera por você, para responder de lá. Nada passa pela internet nem por servidor de fora: o celular fala direto com este computador.</p>
 
         <h3>O que aparece no celular</h3>
         <ul>
+          <li>As conversas: o orquestrador e as outras conversas abertas no app, com o texto do Claude chegando aos poucos, as imagens e vídeos que ele mostra, as ferramentas que usou (uma linha cada) e os comandos "!".</li>
           <li>Perguntas do orquestrador e dos agentes, com o texto e as imagens que o Claude mostrou logo antes da pergunta.</li>
           <li>Pedidos de permissão: Permitir ou Negar.</li>
           <li>Recados para aprovar: Enviar ou Não enviar. Para mudar o texto antes de enviar, use o computador.</li>
           <li>Comandos que o orquestrador pede para você rodar, com o botão "Rodar este no computador".</li>
-          <li>Uma caixa "!" no pé da tela, para rodar um comando seu no computador.</li>
+          <li>A caixa de mensagem no pé do chat: mensagem (com foto) e "!comando", como na caixa do app.</li>
         </ul>
 
         <h3>Como ligar o celular</h3>
@@ -888,8 +893,9 @@
         <p>O aviso chega quando algo espera por você há 15 segundos e o app do computador não está em uso. Tocar no aviso abre o pedido na página. O aviso diz só o tipo do pedido (por exemplo, "O orquestrador tem uma pergunta para você"); o conteúdo só aparece na página, com a chave do celular.</p>
 
         <h3>Responder e rodar comandos</h3>
-        <p>Sem as chaves "Responder pelo celular" e "Rodar comandos pelo celular", o celular só mostra. Ligue as duas, ou só a que precisar.</p>
-        <p>Os comandos rodam na pasta do orquestrador, como o "!" da caixa de mensagem: sem pedir senha, sem programa interativo e por até 2 minutos. A saída aparece no celular e vai para a conversa do orquestrador, que a vê na sua próxima mensagem. Comando com sudo ou que pede login, rode no computador.</p>
+        <p>Sem as chaves, o celular só lê. Cada uma libera uma coisa: "Responder pelo celular" (perguntas, permissões e recados), "Conversar pelo celular" (mandar mensagem e foto, e parar o Claude) e "Rodar comandos pelo celular" (o "!" e os comandos que o orquestrador pede). Ligue só as que precisar.</p>
+        <p>A mensagem do celular vai como a da caixa do app: se o Claude estiver trabalhando, entra na fila e vai quando ele terminar. A foto é reduzida no celular antes de ir.</p>
+        <p>Os comandos rodam na pasta da conversa aberta, como o "!" da caixa de mensagem: sem pedir senha, sem programa interativo e por até 2 minutos. A saída aparece no chat e o Claude a vê na sua próxima mensagem. Comando com sudo ou que pede login, rode no computador.</p>
 
         <h3>Segurança</h3>
         <ul>
@@ -897,7 +903,8 @@
           <li>Cada celular tem a sua chave, e o computador guarda só uma impressão dela. Quem não tem a chave não vê nada.</li>
           <li>10 códigos ou chaves errados em 1 minuto bloqueiam aquele aparelho por 5 minutos.</li>
           <li>Pergunta com senha ou dado secreto não aparece para responder no celular: só no computador.</li>
-          <li>Com "Rodar comandos pelo celular" ligado, quem tiver o seu celular desbloqueado pode rodar comandos neste computador. Ligue só se precisar.</li>
+          <li>Todo celular ligado lê as conversas abertas no app. Desconecte o celular que não for mais seu.</li>
+          <li>Com "Conversar pelo celular" ou "Rodar comandos pelo celular" ligado, quem tiver o seu celular desbloqueado fala com o orquestrador ou roda comandos neste computador como se fosse você. Ligue só se precisar.</li>
           <li>Sem nenhum celular ligado por 4 horas, o acesso desliga sozinho. "Desconectar" corta um celular na hora.</li>
         </ul>
 

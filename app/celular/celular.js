@@ -11,7 +11,9 @@
   let estado = { pendencias: [], podeResponder: false, podeRodar: false };
   let aberto = null; // { id, i, respostas, marcadas }
   let rodando = null; // { conversa, id, comando, acao, r }
-  let tela = 'lista'; // lista | detalhe | comando | parear
+  let tela = 'lista'; // lista | detalhe | comando | parear | chat
+  let chat = null; // a conversa aberta: { id, itens: Map, ultimo, tem, v, parcial, gen }
+  let voltarAoChat = null; // pedido aberto de dentro do chat: volta para ele
 
   async function api(caminho, corpo) {
     const r = await fetch(caminho, { method: corpo ? 'POST' : 'GET', headers: { Authorization: `Bearer ${chave}`, ...(corpo ? { 'Content-Type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined, cache: 'no-store' });
@@ -24,8 +26,9 @@
     tela = qual;
     $('topo').hidden = qual !== 'lista';
     $('lista').hidden = qual !== 'lista';
-    $('rodar').hidden = qual !== 'lista' || !estado.podeRodar;
     $('detalhe').hidden = qual !== 'detalhe' && qual !== 'comando';
+    $('chat').hidden = qual !== 'chat';
+    document.body.classList.toggle('no-chat', qual === 'chat');
     $('parear').hidden = qual !== 'parear';
     if (qual === 'parear') { $('pet-parear').innerHTML = window.petVisual.svg(estado.visual || {}); $('pr-codigo').focus(); }
   }
@@ -64,12 +67,17 @@
     const aviso = estado.ntfy && !localStorage.getItem(AVISOS)
       ? `<div class="faixa"><p><strong>Avisos com a tela apagada</strong><br>Instale o app ntfy (gratuito, na Play Store) e toque em "Ativar avisos".</p><div class="faixa-acoes"><a class="botao" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank" rel="noopener">Instalar o ntfy</a><a class="botao primario" href="${esc(estado.ntfy)}" id="ativar-avisos">Ativar avisos</a></div><button type="button" class="faixa-fechar" id="faixa-fechar" aria-label="Não mostrar de novo">✕</button></div>`
       : '';
-    $('lista').innerHTML = aviso + (n === 0
+    const conversas = estado.conversas || [];
+    $('lista').innerHTML = aviso + '<h2 class="secao">Esperando por você</h2>' + (n === 0
       ? '<p class="vazio">Tudo respondido. Quando o orquestrador ou um agente precisar de você, aparece aqui.</p>'
-      : estado.pendencias.map((p) => `<button type="button" class="cartao" data-id="${esc(p.id)}">
-          <span class="quem"><span class="tipo">${tipoDe(p.item)}</span><span>${esc(p.item ? p.item.quem : '')}${p.desde ? ` · ${quando(p.desde)}` : ''}</span></span>
-          <span class="texto">${esc(p.texto)}</span><span class="previa">${esc(previa(p))}</span></button>`).join(''));
+      : estado.pendencias.map(cartaoPendencia).join(''))
+      + (conversas.length ? `<h2 class="secao">Conversas</h2>${conversas.map((c) => `<button type="button" class="cartao conversa" data-conv="${esc(c.id)}">
+          <span class="quem"><span class="tipo${c.ocupado ? ' ativo' : ''}">${c.ocupado ? 'trabalhando' : c.orquestrador ? 'orquestrador' : c.motor === 'codex' ? 'Codex' : 'Claude'}</span>${c.pedidos ? `<span class="selo">${c.pedidos} esperando</span>` : ''}</span>
+          <span class="texto">${esc(c.titulo)}</span>${c.pasta ? `<span class="previa">${esc(c.pasta)}</span>` : ''}</button>`).join('')}` : '');
   }
+  const cartaoPendencia = (p) => `<button type="button" class="cartao" data-id="${esc(p.id)}">
+          <span class="quem"><span class="tipo">${tipoDe(p.item)}</span><span>${esc(p.item ? p.item.quem : '')}${p.desde ? ` · ${quando(p.desde)}` : ''}</span></span>
+          <span class="texto">${esc(p.texto)}</span><span class="previa">${esc(previa(p))}</span></button>`;
 
   // O que o Claude escreveu e mostrou antes do pedido, para você responder sabendo do que se trata.
   function blocoContexto(p) {
@@ -132,7 +140,11 @@
   }
 
   function abrir(id) { aberto = { id, i: 0, respostas: {}, marcadas: new Set() }; mostrar('detalhe'); scrollTo(0, 0); desenharDetalhe(); }
-  function fechar() { aberto = null; rodando = null; mostrar('lista'); desenharLista(); }
+  function fechar() {
+    aberto = null; rodando = null;
+    if (voltarAoChat && chat && chat.id === voltarAoChat) { voltarAoChat = null; mostrar('chat'); desenharPedidosDoChat(); rolarParaFim(true); return; }
+    voltarAoChat = null; mostrar('lista'); desenharLista();
+  }
 
   async function enviar(resposta) {
     $('dt-acoes').innerHTML = '<p class="nota centro">Enviando…</p>';
@@ -183,16 +195,11 @@
   $('lista').addEventListener('click', (ev) => {
     if (ev.target.closest('#faixa-fechar') || ev.target.closest('#ativar-avisos')) { localStorage.setItem(AVISOS, '1'); if (ev.target.closest('#faixa-fechar')) desenharLista(); return; }
     const c = ev.target.closest('[data-id]');
-    if (c) abrir(c.dataset.id);
+    if (c) { voltarAoChat = null; abrir(c.dataset.id); return; }
+    const conv = ev.target.closest('[data-conv]');
+    if (conv) abrirConversa(conv.dataset.conv);
   });
   $('voltar').addEventListener('click', () => { if (tela === 'comando' && rodando && rodando.acao) { const id = rodando.acao; rodando = null; abrir(id); } else fechar(); });
-  $('rodar').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const c = $('rodar-texto').value.replace(/^\s*!/, '').trim();
-    if (!c) return;
-    $('rodar-texto').value = '';
-    rodar(c, null);
-  });
   $('detalhe').addEventListener('click', async (ev) => {
     const a = ev.target.closest('[data-a]')?.dataset.a;
     if (a === 'parar' && rodando) { await api('/api/parar', { conversa: rodando.conversa }).catch(() => null); return; }
@@ -216,6 +223,199 @@
     else if (a === 'confirmar') { const t = ($('outra')?.value || '').trim() || [...aberto.marcadas].join(', '); if (t) proxima(t); }
   });
 
+  // --- chat: a conversa inteira, ao vivo, como no app -------------------------------------
+  const md = (texto) => {
+    const div = document.createElement('div');
+    div.className = 'md';
+    div.innerHTML = window.DOMPurify.sanitize(window.marked.parse(String(texto || ''), { breaks: true }), { ADD_ATTR: ['target'] });
+    for (const img of div.querySelectorAll('img')) {
+      const src = img.getAttribute('src') || '';
+      if (!src.startsWith('/midia/')) { img.replaceWith(document.createTextNode(img.alt || '')); continue; }
+      const fig = document.createElement('figure');
+      if (src.endsWith('#video')) { const v = document.createElement('video'); v.src = src.slice(0, -6); v.controls = true; v.playsInline = true; v.preload = 'metadata'; fig.append(v); }
+      else { const i = document.createElement('img'); i.src = src; i.alt = img.alt || ''; i.loading = 'lazy'; fig.append(i); }
+      if (img.alt) { const c = document.createElement('figcaption'); c.textContent = img.alt; fig.append(c); }
+      img.replaceWith(fig);
+    }
+    for (const a of div.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    return div;
+  };
+  function noDoItem(it) {
+    const el = document.createElement('div');
+    el.dataset.chave = `${it.n}-${it.i}`;
+    if (it.k === 'eu') {
+      el.className = 'msg eu';
+      el.innerHTML = `${it.texto ? `<p>${esc(it.texto)}</p>` : ''}${(it.imagens || []).map((u) => `<img src="${esc(u)}" alt="Imagem mandada" loading="lazy">`).join('')}`;
+    } else if (it.k === 'claude') {
+      el.className = 'msg claude';
+      el.append(md(it.texto));
+    } else if (it.k === 'ferramenta') {
+      el.className = 'msg ferramenta';
+      el.innerHTML = `<span class="f-nome">${esc(it.nome)}</span> <span class="f-texto">${esc(it.texto)}</span>${it.codigo && it.codigo !== it.texto ? `<pre class="comando" hidden>${esc(it.codigo)}</pre>` : ''}`;
+    } else if (it.k === 'shell') {
+      el.className = 'msg shell';
+      const situacao = it.estado === 'rodando' ? 'rodando…' : it.tempoEsgotado ? 'parou em 2 minutos' : it.parado ? 'parado' : it.codigo === 0 ? 'terminou bem' : `terminou com código ${it.codigo == null ? '?' : it.codigo}`;
+      el.innerHTML = `<p class="rotulo">Comando no computador · <span class="sh-estado">${situacao}</span></p><pre class="comando">$ ${esc(it.comando)}</pre>${it.saida ? `<pre class="comando saida">${esc(it.saida)}</pre>` : ''}${it.erro ? `<pre class="comando saida erro-saida">${esc(it.erro)}</pre>` : ''}`;
+    } else if (it.k === 'aviso') {
+      el.className = `msg aviso${it.erro ? ' erro' : ''}`;
+      el.textContent = it.texto;
+    } else return null;
+    return el;
+  }
+  // O chat fica preso ao fim enquanto você não rola para cima (como no app); imagem que termina
+  // de carregar depois também não tira o fim da vista.
+  const pertoDoFim = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 160;
+  const rolarParaFim = (forcar) => { if (chat && (forcar || chat.fixo)) { chat.fixo = true; requestAnimationFrame(() => scrollTo(0, document.documentElement.scrollHeight)); } };
+  addEventListener('scroll', () => { if (chat && tela === 'chat') chat.fixo = pertoDoFim(); }, { passive: true });
+  $('chat').addEventListener('load', (ev) => { if (/^(IMG|VIDEO)$/.test(ev.target.tagName)) rolarParaFim(); }, true);
+  $('chat').addEventListener('loadedmetadata', (ev) => { if (ev.target.tagName === 'VIDEO') rolarParaFim(); }, true);
+
+  function desenharTopoDoChat() {
+    const c = (estado.conversas || []).find((x) => x.id === chat.id) || chat.conversa || {};
+    $('chat-nome').textContent = c.titulo || 'Conversa';
+    $('chat-situacao').textContent = c.ocupado ? 'trabalhando…' : 'pronta';
+    $('chat-situacao').classList.toggle('ativo', !!c.ocupado);
+    $('chat-parar').hidden = !(c.ocupado && estado.podeConversar);
+    // A caixa: mensagem com "Conversar pelo celular"; "!" com "Rodar comandos pelo celular".
+    const permissao = !estado.podeConversar && !estado.podeRodar ? 'Só leitura: ligue "Conversar pelo celular" no app do computador para mandar mensagem daqui.'
+      : !estado.podeConversar ? 'Só comandos com "!" (ligue "Conversar pelo celular" no app do computador para mandar mensagem).' : '';
+    // Um aviso da última mensagem (erro, "na fila") fica uns segundos antes do de sempre.
+    const dica = chat.aviso && chat.aviso.ate > Date.now() ? chat.aviso.texto : permissao;
+    $('chat-dica').textContent = dica;
+    $('chat-dica').hidden = !dica;
+    $('chat-texto').disabled = !estado.podeConversar && !estado.podeRodar;
+    $('chat-texto').placeholder = estado.podeConversar ? (estado.podeRodar ? 'Mensagem (ou !comando)' : 'Mensagem') : estado.podeRodar ? '!comando' : 'Só leitura';
+    $('chat-foto-rotulo').hidden = !estado.podeConversar;
+  }
+  function desenharPedidosDoChat() {
+    if (!chat) return;
+    desenharTopoDoChat();
+    const lista = estado.pendencias.filter((p) => p.conversa === chat.id);
+    const antes = $('chat-pedidos').innerHTML;
+    $('chat-pedidos').innerHTML = lista.map(cartaoPendencia).join('');
+    if ($('chat-pedidos').innerHTML !== antes) rolarParaFim();
+  }
+  function desenharParcial() {
+    let el = $('chat-parcial');
+    if (!chat.parcial) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'chat-parcial'; el.className = 'msg claude escrevendo'; }
+    el.replaceChildren(md(chat.parcial));
+    $('chat-msgs').append(el);
+  }
+  function aplicar(r) {
+    const caixa = $('chat-msgs');
+    if (r.refazer) {
+      caixa.replaceChildren();
+      if (r.maisAntigos) { const p = document.createElement('p'); p.className = 'msg aviso'; p.textContent = 'O começo da conversa fica no app do computador.'; caixa.append(p); }
+    }
+    for (const it of r.atualizados || []) {
+      const velho = caixa.querySelector(`[data-chave="${it.n}-${it.i}"]`);
+      const novo = noDoItem(it);
+      if (velho && novo) velho.replaceWith(novo);
+    }
+    const parcialEl = $('chat-parcial');
+    for (const it of r.itens || []) { const n = noDoItem(it); if (n) caixa.insertBefore(n, parcialEl); }
+    chat.ultimo = r.ultimo; chat.tem = r.tem; chat.v = r.v; chat.parcial = r.parcial || ''; chat.conversa = r.conversa;
+    const c = (estado.conversas || []).find((x) => x.id === chat.id);
+    if (c && r.conversa) Object.assign(c, r.conversa);
+    desenharParcial();
+    desenharTopoDoChat();
+    // Um pedido novo nesta conversa: a lista de pedidos vem com o próximo /api/estado.
+    const ids = (r.pendencias || []).join(',');
+    if (ids !== chat.pedidos) { chat.pedidos = ids; atualizar(); }
+    rolarParaFim(r.refazer);
+  }
+  async function seguir(gen) {
+    let falhas = 0;
+    while (chat && chat.gen === gen) {
+      const q = new URLSearchParams({ id: chat.id, depois: String(chat.ultimo || 0), tem: String(chat.tem || 0), ...(chat.v != null ? { v: String(chat.v) } : {}) });
+      let r;
+      try { r = await api(`/api/conversa?${q}`); } catch { r = null; }
+      if (!chat || chat.gen !== gen) return;
+      if (!r || r.erro) {
+        if (r && r.erro) { $('chat-situacao').textContent = r.erro; return; }
+        falhas++;
+        $('chat-situacao').textContent = 'Sem ligação com o computador';
+        await new Promise((ok) => setTimeout(ok, Math.min(10000, 1000 * falhas)));
+        continue;
+      }
+      falhas = 0;
+      aplicar(r);
+      if (document.hidden) await new Promise((ok) => document.addEventListener('visibilitychange', ok, { once: true }));
+    }
+  }
+  function abrirConversa(id) {
+    const gen = Date.now();
+    chat = { id, gen, ultimo: 0, tem: 0, v: null, parcial: '', pedidos: null, anexos: [], fixo: true };
+    $('chat-msgs').replaceChildren();
+    $('chat-anexos').replaceChildren(); $('chat-anexos').hidden = true;
+    mostrar('chat');
+    desenharPedidosDoChat();
+    seguir(gen);
+  }
+  function fecharConversa() { chat = null; voltarAoChat = null; mostrar('lista'); desenharLista(); }
+
+  // Foto do celular: reduzida aqui (lado maior 1600 px, JPEG) antes de ir pelo Wi-Fi.
+  function reduzir(arquivo) {
+    return new Promise((ok, falha) => {
+      const url = URL.createObjectURL(arquivo);
+      const img = new Image();
+      img.onload = () => {
+        const f = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * f); cv.height = Math.round(img.height * f);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+        ok({ tipo: 'image/jpeg', dados: dataUrl.split(',')[1], dataUrl });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('Não deu para abrir essa imagem.')); };
+      img.src = url;
+    });
+  }
+  function desenharAnexos() {
+    $('chat-anexos').innerHTML = chat.anexos.map((a, i) => `<span class="anexo"><img src="${a.dataUrl}" alt=""><button type="button" data-tirar="${i}" aria-label="Tirar">✕</button></span>`).join('');
+    $('chat-anexos').hidden = !chat.anexos.length;
+  }
+  $('chat-foto').addEventListener('change', async (ev) => {
+    for (const f of [...ev.target.files].slice(0, 6 - chat.anexos.length)) {
+      try { chat.anexos.push(await reduzir(f)); } catch (e) { chat.aviso = { texto: e.message, ate: Date.now() + 8000 }; desenharTopoDoChat(); }
+    }
+    ev.target.value = '';
+    desenharAnexos();
+  });
+  $('chat-anexos').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar]'); if (b) { chat.anexos.splice(Number(b.dataset.tirar), 1); desenharAnexos(); } });
+  const caixaTexto = $('chat-texto');
+  const crescer = () => { caixaTexto.style.height = 'auto'; caixaTexto.style.height = `${Math.min(160, caixaTexto.scrollHeight)}px`; };
+  caixaTexto.addEventListener('input', crescer);
+  $('chat-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!chat) return;
+    const texto = caixaTexto.value.trim();
+    const anexos = chat.anexos;
+    if (!texto && !anexos.length) return;
+    const dica = (t) => { chat.aviso = t ? { texto: t, ate: Date.now() + 8000 } : null; desenharTopoDoChat(); };
+    let r;
+    if (texto.startsWith('!') && !anexos.length) {
+      if (!estado.podeRodar) { dica('Para rodar comandos daqui, ligue "Rodar comandos pelo celular" no app do computador.'); return; }
+      const comando = texto.replace(/^!\s*/, '');
+      if (!comando) return;
+      r = await api('/api/rodar', { comando, conversa: chat.id }).catch(() => ({ erro: 'Não deu para falar com o computador. Ele está no mesmo Wi-Fi?' }));
+    } else {
+      if (!estado.podeConversar) { dica('Para mandar mensagem daqui, ligue "Conversar pelo celular" no app do computador.'); return; }
+      r = await api('/api/mandar', { conversa: chat.id, texto, imagens: anexos.map((a) => ({ tipo: a.tipo, dados: a.dados })) }).catch(() => ({ erro: 'Não deu para falar com o computador. Ele está no mesmo Wi-Fi?' }));
+    }
+    if (r.erro) { dica(r.erro); return; }
+    caixaTexto.value = ''; crescer();
+    chat.anexos = []; desenharAnexos();
+    dica(r.naFila ? 'Na fila: o Claude está trabalhando, e a mensagem vai quando ele terminar.' : '');
+    rolarParaFim(true);
+  });
+  $('chat-voltar').addEventListener('click', fecharConversa);
+  $('chat-parar').addEventListener('click', () => { if (chat) api('/api/interromper', { conversa: chat.id }).catch(() => null); });
+  $('chat-pedidos').addEventListener('click', (ev) => { const c = ev.target.closest('[data-id]'); if (c && chat) { voltarAoChat = chat.id; abrir(c.dataset.id); } });
+  $('chat-msgs').addEventListener('click', (ev) => { const f = ev.target.closest('.msg.ferramenta'); const pre = f && f.querySelector('pre'); if (pre) pre.hidden = !pre.hidden; });
+
   // Atualiza a cada poucos segundos com a página à vista; escondida, o aviso vem pelo app ntfy.
   async function atualizar() {
     if (!chave) { mostrar('parear'); return; }
@@ -225,6 +425,7 @@
       document.documentElement.dataset.theme = estado.tema || 'dark';
       if (tela === 'parear') mostrar('lista');
       if (tela === 'lista') { mostrar('lista'); desenharLista(); }
+      else if (tela === 'chat') desenharPedidosDoChat();
       else if (tela === 'detalhe' && aberto && !estado.pendencias.some((x) => x.id === aberto.id)) fechar();
     } catch {
       if (!chave) return;

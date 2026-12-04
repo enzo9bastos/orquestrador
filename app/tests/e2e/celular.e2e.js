@@ -19,7 +19,7 @@ test('celular: parear, ver o pedido com o que veio antes, responder e rodar coma
   fs.writeFileSync(img, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')); // PNG de 1 pixel
   process.env.CLAUDE_FALSO_LOG = log;
   process.env.ORQ_CELULAR_LOCAL = '1';
-  const app = await abrirApp({ config: { mostrarBichinho: false, celularLigado: true, celularResponder: true, celularComandos: true } });
+  const app = await abrirApp({ config: { mostrarBichinho: false, celularLigado: true, celularResponder: true, celularComandos: true, celularConversar: true } });
   t.after(() => { delete process.env.CLAUDE_FALSO_LOG; delete process.env.ORQ_CELULAR_LOCAL; return app.fechar(); });
   await app.esperar('!!window.__orqTeste');
   await app.esperar('window.orq.celular.estado().then((e) => (window.__cel = e)) && !!(window.__cel && window.__cel.url)', 10000);
@@ -104,14 +104,14 @@ test('celular: parear, ver o pedido com o que veio antes, responder e rodar coma
     await app.esperar("/oi-do-celular/.test(document.getElementById('mensagens').innerText)", 5000);
   });
 
-  await t.test('a página no navegador do celular: código digitado, pergunta com a imagem de antes, resposta com um toque e "!"', async () => {
+  await t.test('a página no navegador do celular: código digitado, pergunta com a imagem de antes, resposta com um toque e o chat (mensagem ao vivo, foto e "!")', async () => {
     await app.esperar("document.getElementById('parar').hidden", 10000);
     await app.avaliar(`window.orq.conversa.mandar('orquestrador', ${JSON.stringify(`mostra ${img} e pergunta`)})`);
     await esperarPendencia('pergunta');
     const codigo = (await app.avaliar('window.orq.celular.codigo()')).valor;
     const r = spawnSync(process.env.ORQ_ELECTRON, ['--ozone-platform=x11', path.join(__dirname, 'celular-navegador.js'), url, codigo], { encoding: 'utf8', timeout: 60000 });
     const visto = JSON.parse((r.stdout || '').trim().split('\n').filter((l) => l.startsWith('{')).pop() || '{}');
-    assert.strictEqual(visto.falha, undefined, visto.falha);
+    assert.strictEqual(visto.falha, undefined, `${visto.falha}\n${visto.tela || ''}`);
     assert.deepStrictEqual(visto.erros, []);
     assert.strictEqual(visto.resumo, '1 coisa esperando por você');
     assert.match(visto.faixaAvisos, /^ntfy:\/\/127\.0\.0\.1:\d+\/orq[A-Za-z0-9]+\?secure=false$/);
@@ -120,6 +120,17 @@ test('celular: parear, ver o pedido com o que veio antes, responder e rodar coma
     assert.strictEqual(visto.saida, 'oi-pelo-navegador\n');
     for (let i = 0; i < 40 && respostas().length < 3; i++) await app.espera(100);
     assert.deepStrictEqual(respostas()[2].updatedInput.answers, { 'O exemplo acima está bom?': 'Sim' });
+    // O chat: o que já houve na conversa, o texto chegando aos poucos, o seu balão.
+    assert.match(visto.chatInicial, /Gravei o exemplo com o campo escondido\./);
+    assert.strictEqual(visto.abriuNoFim, true, 'o chat abre no fim, mesmo com imagem carregando depois');
+    assert.strictEqual(visto.viuEscrevendo, true, 'o texto do Claude chegou aos poucos');
+    assert.strictEqual(visto.meuBalao, 'manda 60 deltas');
+    assert.strictEqual(visto.foto, true);
+    // A mensagem e a foto chegaram ao Claude, e o app mostra o que veio do celular.
+    const doUsuario = linhas(log).filter((o) => o.type === 'user' && o.message && Array.isArray(o.message.content));
+    const comFoto = doUsuario.find((o) => o.message.content.some((b) => b.type === 'text' && /foto do celular/.test(b.text)));
+    assert.ok(comFoto && comFoto.message.content.some((b) => b.type === 'image' && b.source.media_type === 'image/jpeg'), 'a foto foi junto');
+    await app.esperar("/manda 60 deltas/.test(document.getElementById('mensagens').innerText) && /foto do celular/.test(document.getElementById('mensagens').innerText)", 5000);
   });
 
   await t.test('pelo QR: a página abre com o código no endereço e liga sozinha, sem digitar; o código sai do endereço', async () => {

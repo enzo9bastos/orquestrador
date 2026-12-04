@@ -398,19 +398,21 @@ screen (the input box, attachments, agent cards).
 
 ### 📱 On your phone
 
-Answer what is waiting for you from your phone, on the same Wi-Fi as the computer: questions from the
-orchestrator and the agents (with the text and the images it showed right before the question), permission
-requests, messages to approve, and the commands the orchestrator asks you to run. Turn it on in
-**Settings › Phone**, which also explains every step.
+The app's conversations on your phone, live, on the same Wi-Fi as the computer: the orchestrator and the other
+conversations, with Claude's text arriving as it writes, the images and videos it shows, one line per tool, and a
+message box (with photos and `!command`). What is waiting for you comes too: questions (with the text and the
+images Claude showed right before them), permission requests, messages to approve, and the commands the
+orchestrator asks you to run. Turn it on in **Settings › Phone**, which also explains every step.
 
 - **Wi-Fi only.** The app serves a small page on the computer's Wi-Fi address (never on VPN, Tailscale or
   Docker interfaces). Nothing goes through the internet or an outside server.
 - **Connect with a QR code** shown in Settings: point the phone's camera at it and the page opens already
   connected (or type the 6-digit code under it). It lasts 2 minutes and works once; the phone gets its own
   key, and the computer keeps only a hash of it. *Disconnect* cuts a phone off right away.
-- **Read-only by default.** *Answer from the phone* and *Run commands from the phone* are separate switches.
-  Commands run in the orchestrator's folder, like the `!` in the message box (no password prompts, 2-minute
-  limit), and the output shows on the phone and in the conversation.
+- **Read-only by default.** *Answer from the phone*, *Chat from the phone* (send messages and photos, stop
+  Claude) and *Run commands from the phone* are separate switches. A message from the phone goes like one from
+  the app's box (queued while Claude works); commands run in that conversation's folder, like the `!` in the
+  message box (no password prompts, 2-minute limit).
 - **Alerts with the screen off** through the free [ntfy](https://ntfy.sh) Android app: the computer itself
   speaks the part of the ntfy protocol the app uses to subscribe, so alerts also stay on your Wi-Fi.
 - **Guard rails** (modeled on Alethe's Remote Control): 10 wrong codes or keys in a minute block that device for
@@ -604,6 +606,7 @@ orquestrador/
 │   ├── workflows.js      workflow engine, clock, folder watcher, credentials
 │   ├── ajudante.js       bridge to the desktop helper process
 │   ├── celular-servidor.js  phone access: the Wi-Fi-only page, pairing, ntfy-style alerts
+│   ├── celular-chat.js   the conversations for the phone: only what is new travels, text as Claude writes it
 │   ├── celular/          the phone page (HTML, CSS, script)
 │   ├── i18n.js           language for the main process (notifications)
 │   ├── renderer/         the app's UI (HTML, CSS, one script per tab)

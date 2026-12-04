@@ -414,10 +414,12 @@ la pantalla (la caja de texto, los adjuntos, las tarjetas de los agentes).
 
 ### 📱 En el celular
 
-Responde desde el celular lo que te espera, en el mismo Wi-Fi que la computadora: preguntas del orquestador y de
-los agentes (con el texto y las imágenes que mostró justo antes de la pregunta), pedidos de permiso, mensajes por
-aprobar y los comandos que el orquestador te pide ejecutar. Actívalo en **Configuración › Celular**, que también
-explica cada paso.
+Las conversaciones de la app en el celular, en vivo, en el mismo Wi-Fi que la computadora: el orquestador y las
+otras conversaciones, con el texto de Claude llegando mientras escribe, las imágenes y videos que muestra, una
+línea por herramienta y la caja de mensajes (con foto y `!comando`). Lo que te espera llega también: preguntas
+(con el texto y las imágenes que Claude mostró justo antes), pedidos de permiso, mensajes por aprobar y los
+comandos que el orquestador te pide ejecutar. Actívalo en **Configuración › Celular**, que también explica cada
+paso.
 
 - **Solo en el Wi-Fi.** La app sirve una página pequeña en la dirección Wi-Fi de la computadora (nunca en VPN,
   Tailscale o Docker). Nada pasa por internet ni por un servidor externo.
@@ -425,9 +427,10 @@ explica cada paso.
   conectada (o escribe el código de 6 dígitos que está debajo). Dura 2 minutos y sirve una sola vez;
   el celular recibe su propia clave y la computadora guarda solo el hash. *Desconectar* corta el celular al
   instante.
-- **Solo lectura por defecto.** *Responder desde el celular* y *Ejecutar comandos desde el celular* son
-  interruptores aparte. Los comandos corren en la carpeta del orquestador, como el `!` de la caja de mensajes (sin
-  pedir contraseña, hasta 2 minutos), y la salida aparece en el celular y en la conversación.
+- **Solo lectura por defecto.** *Responder desde el celular*, *Conversar desde el celular* (enviar mensajes y
+  fotos, detener a Claude) y *Ejecutar comandos desde el celular* son interruptores aparte. El mensaje del celular
+  va como el de la caja de la app (en cola mientras Claude trabaja); los comandos corren en la carpeta de esa
+  conversación, como el `!` de la caja de mensajes (sin pedir contraseña, hasta 2 minutos).
 - **Avisos con la pantalla apagada** con la app gratuita [ntfy](https://ntfy.sh) de Android: la propia
   computadora habla la parte del protocolo de ntfy que la app usa para suscribirse, así que el aviso también se
   queda en tu Wi-Fi.
@@ -623,6 +626,7 @@ orquestrador/
 │   ├── workflows.js      motor de workflows, reloj, vigía de carpetas, credenciales
 │   ├── ajudante.js       puente con el proceso del ayudante de escritorio
 │   ├── celular-servidor.js  acceso desde el celular: la página solo en el Wi-Fi, el código para conectar, avisos al estilo ntfy
+│   ├── celular-chat.js   las conversaciones para el celular: solo viaja lo nuevo, el texto de Claude mientras escribe
 │   ├── celular/          la página del celular (HTML, CSS, script)
 │   ├── i18n.js           idioma del proceso principal (notificaciones)
 │   ├── renderer/         la interfaz de la app (HTML, CSS, un script por pestaña)

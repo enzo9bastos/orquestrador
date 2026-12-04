@@ -22,6 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const chat = require('./celular-chat');
 
 const PORTA_PADRAO = 47819;
 const CODIGO_MS = 2 * 60 * 1000;
@@ -33,6 +34,7 @@ const AVISO_ESPERA_MS = 15 * 1000; // dá tempo de responder no próprio computa
 const KEEPALIVE_MS = 45 * 1000;
 const MIDIA_MS = 60 * 60 * 1000;
 const MAX_CORPO = 64 * 1024;
+const MAX_CORPO_MENSAGEM = 12 * 1024 * 1024; // mensagem do chat com fotos
 
 const ARQ = () => path.join(os.homedir(), '.config', 'orq-app', 'celular.json');
 const PAGINA = path.join(__dirname, 'celular');
@@ -43,6 +45,9 @@ const ESTATICOS = {
   '/celular.js': ['celular.js', 'text/javascript; charset=utf-8'],
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'],
   '/pet-visual.js': [path.join('..', 'renderer', 'pet-visual.js'), 'text/javascript; charset=utf-8'],
+  // Markdown das mensagens do Claude, com a mesma limpeza (DOMPurify) da tela do app.
+  '/marked.js': [path.join('..', 'node_modules', 'marked', 'lib', 'marked.umd.js'), 'text/javascript; charset=utf-8'],
+  '/purify.js': [path.join('..', 'node_modules', 'dompurify', 'dist', 'purify.min.js'), 'text/javascript; charset=utf-8'],
   '/icone-192.png': [path.join('..', 'icons', 'orquestracao-256.png'), 'image/png'],
   '/icone-512.png': [path.join('..', 'icons', 'orquestracao-512.png'), 'image/png'],
 };
@@ -135,7 +140,8 @@ function criar(ctx, opcoes = {}) {
   let mensagens = []; // últimas mensagens do tópico (para o poll do ntfy)
   const avisadas = new Set();
   const desde = new Map(); // id → quando a pendência apareceu
-  const midias = new Map(); // ficha → { caminho, ate }
+  const midias = new Map(); // ficha → { caminho, ate } ou { dados, tipo, ate } (imagem colada na mensagem)
+  const vigia = chat.criarVigia();
   let tVigia = null;
 
   const dados = () => lerArquivo();
@@ -223,6 +229,29 @@ function criar(ctx, opcoes = {}) {
     midias.set(f, { caminho, ate: agora() + MIDIA_MS });
     return f;
   }
+  // No chat: o arquivo mostrado pelo Claude (só tipos de mídia) e a imagem colada numa mensagem.
+  const midiaDoChat = (caminho) => (TIPOS_MIDIA[path.extname(caminho).toLowerCase()] ? `/midia/${fichaDeMidia(caminho)}` : null);
+  function imagemDoChat(base64, tipo) {
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(String(tipo))) return null;
+    const chaveImg = hash(base64.slice(0, 4096) + base64.length);
+    for (const [f, m] of midias) if (m.chaveImg === chaveImg) { m.ate = agora() + MIDIA_MS; return `/midia/${f}`; }
+    const f = aleatorio(18);
+    midias.set(f, { dados: base64, tipo, chaveImg, ate: agora() + MIDIA_MS });
+    return `/midia/${f}`;
+  }
+  const conversasParaPagina = () => (ctx.conversas ? ctx.conversas() : []).map((c) => ({ id: c.id, titulo: c.titulo || (c.orquestrador ? 'Orquestrador' : 'Conversa'), orquestrador: !!c.orquestrador, motor: c.motor || 'claude', ocupado: !!c.ocupado, pedidos: c.pedidos || 0, pasta: c.pasta || '' }));
+  // Uma conversa para o chat: o que o celular ainda não tem e o texto que está sendo escrito.
+  async function conversaParaPagina(id, consulta) {
+    const conv = conversasParaPagina().find((c) => c.id === id);
+    if (!conv) return null;
+    const depois = Number(consulta.get('depois')) || 0;
+    const v = consulta.get('v');
+    // Nada novo desde a última vez: espera a próxima novidade (no máximo 20 s).
+    if (depois && v !== null && Number(v) === vigia.versao(id)) await vigia.esperar(id, opcoes.esperaChat || chat.ESPERA_MS);
+    const c = conversasParaPagina().find((x) => x.id === id) || conv;
+    const p = vigia.pedaco(ctx.eventos(id), { depois, tem: consulta.get('tem'), midia: midiaDoChat, imagem: imagemDoChat });
+    return { ...p, conversa: c, parcial: vigia.parcial(id), v: vigia.versao(id), pendencias: pendenciasParaPagina().filter((x) => x.conversa === id).map((x) => x.id) };
+  }
   function pendenciasParaPagina() {
     const lista = (ctx.pendencias() || []).filter((p) => p && p.id);
     for (const p of lista) if (!desde.has(p.id)) desde.set(p.id, agora());
@@ -242,7 +271,7 @@ function criar(ctx, opcoes = {}) {
   function estadoParaPagina() {
     const a = ctx.ajustes();
     const ap = ctx.aparencia ? ctx.aparencia() : {};
-    return { podeResponder: !!a.responder, podeRodar: !!a.comandos, tema: ap.tema || 'dark', visual: ap.visual || {}, pendencias: pendenciasParaPagina(), ntfy: ouvindo ? `ntfy://${ouvindo.ip}:${ouvindo.porta}/${topico()}?secure=false` : null };
+    return { podeResponder: !!a.responder, podeRodar: !!a.comandos, podeConversar: !!a.conversar, conversas: conversasParaPagina(), tema: ap.tema || 'dark', visual: ap.visual || {}, pendencias: pendenciasParaPagina(), ntfy: ouvindo ? `ntfy://${ouvindo.ip}:${ouvindo.porta}/${topico()}?secure=false` : null };
   }
 
   // --- aviso pelo ntfy ---------------------------------------------------------------
@@ -293,10 +322,10 @@ function criar(ctx, opcoes = {}) {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(corpo));
   }
-  function lerCorpo(req) {
+  function lerCorpo(req, max = MAX_CORPO) {
     return new Promise((ok, falha) => {
       let n = 0; const partes = [];
-      req.on('data', (c) => { n += c.length; if (n > MAX_CORPO) { falha(new Error('grande demais')); req.destroy(); } else partes.push(c); });
+      req.on('data', (c) => { n += c.length; if (n > max) { falha(new Error('grande demais')); req.destroy(); } else partes.push(c); });
       req.on('end', () => { try { ok(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}')); } catch { falha(new Error('JSON inválido')); } });
       req.on('error', falha);
     });
@@ -356,6 +385,7 @@ function criar(ctx, opcoes = {}) {
     if (mid && req.method === 'GET') {
       const m = midias.get(mid[1]);
       if (!m || m.ate < agora()) { falhou(ip); res.writeHead(404); res.end(); return; }
+      if (m.dados) { const b = Buffer.from(m.dados, 'base64'); res.writeHead(200, { 'Content-Type': m.tipo, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': b.length }); res.end(b); return; }
       servirArquivo(req, res, m.caminho, TIPOS_MIDIA[path.extname(m.caminho).toLowerCase()] || 'application/octet-stream', { faixa: true });
       return;
     }
@@ -372,8 +402,23 @@ function criar(ctx, opcoes = {}) {
         json(res, 200, ev ? { estado: ev.estado, comando: ev.comando, saida: ev.saida || '', erro: ev.erro || '', codigo: ev.codigo == null ? null : ev.codigo, cortado: ev.cortado || null, tempoEsgotado: !!ev.tempoEsgotado, parado: !!ev.parado, ms: ev.ms || null } : { estado: 'desconhecido' });
         return;
       }
+      if (caminho === '/api/conversa' && req.method === 'GET') {
+        const r = await conversaParaPagina(u.searchParams.get('id'), u.searchParams);
+        if (!r) { json(res, 404, { erro: 'Essa conversa não está mais aberta no app.' }); return; }
+        json(res, 200, r);
+        return;
+      }
       if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
-      const corpo = await lerCorpo(req);
+      const corpo = await lerCorpo(req, caminho === '/api/mandar' ? MAX_CORPO_MENSAGEM : MAX_CORPO);
+      if (caminho === '/api/mandar' || caminho === '/api/interromper') {
+        if (!a.conversar) { json(res, 403, { erro: 'Conversar pelo celular está desligado no app do computador.' }); return; }
+        if (!conversasParaPagina().some((c) => c.id === corpo.conversa)) { json(res, 404, { erro: 'Essa conversa não está mais aberta no app.' }); return; }
+        if (caminho === '/api/interromper') { json(res, 200, { ok: !!ctx.interromper(corpo.conversa) }); return; }
+        const imagens = (Array.isArray(corpo.imagens) ? corpo.imagens : []).map((i) => ({ tipo: i && i.tipo, dados: i && i.dados }));
+        const r = ctx.mandar(corpo.conversa, typeof corpo.texto === 'string' ? corpo.texto.slice(0, 100000) : '', imagens);
+        json(res, 200, r ? { ok: true, ...(typeof r === 'object' ? r : {}) } : { ok: false, erro: 'Mensagem vazia.' });
+        return;
+      }
       if (caminho === '/api/responder') {
         if (!a.responder) { json(res, 403, { erro: 'Responder pelo celular está desligado no app do computador.' }); return; }
         const p = (ctx.pendencias() || []).find((x) => x.id === corpo.id);
@@ -392,6 +437,10 @@ function criar(ctx, opcoes = {}) {
           const p = (ctx.pendencias() || []).find((x) => x.id === corpo.acao);
           if (!p || !p.item || p.item.tipo !== 'acao' || !(p.item.comandos || []).includes(comando)) { json(res, 400, { erro: 'Esse comando não é do pedido.' }); return; }
           conversaId = p.conversa || null;
+        } else if (corpo.conversa) {
+          // "!" no chat de uma conversa: roda na pasta dela.
+          if (!conversasParaPagina().some((c) => c.id === corpo.conversa)) { json(res, 404, { erro: 'Essa conversa não está mais aberta no app.' }); return; }
+          conversaId = corpo.conversa;
         }
         json(res, 200, ctx.rodar(comando, conversaId));
         return;
@@ -410,6 +459,7 @@ function criar(ctx, opcoes = {}) {
   // --- ligar e desligar -------------------------------------------------------------------
   function desligar() {
     if (tVigia) { clearInterval(tVigia); tVigia = null; }
+    vigia.soltarTodos();
     for (const r of assinantes) r.end();
     assinantes.clear();
     codigo = null;
@@ -454,7 +504,7 @@ function criar(ctx, opcoes = {}) {
     if (!placa || !ouvindo || placa.ip !== ouvindo.ip) ligar();
   }
 
-  return { ligar, desligar, estado, novoCodigo, parear, esquecer, pendencias, publicar, _vigiar: vigiar, _estadoParaPagina: estadoParaPagina };
+  return { ligar, desligar, estado, novoCodigo, parear, esquecer, pendencias, publicar, daTela: vigia.daTela, _vigiar: vigiar, _estadoParaPagina: estadoParaPagina };
 }
 
 // Desenho do QR (biblioteca MIT copiada em vendor/, sem rede): devolve um data: URL de SVG.
