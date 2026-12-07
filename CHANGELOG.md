@@ -4,6 +4,19 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.27.0 (2026-12-07)
+
+- What Claude wants you to see before a question (text, a table, a screenshot, a video) now arrives whole. On
+  Claude 5 models, text written right before a tool call may come back only as a short summary, and a question
+  with buttons is a tool call too, so some questions pointed at screenshots that were not on screen. Claude
+  conversations in the app now have a "show" tool for this; it asks for no permission and works in the app, on the
+  phone and when you reopen the conversation.
+- When only the short summary arrives, it now shows in small print instead of disappearing.
+- A question that relies on a picture nobody showed ("from the before and after screenshots, shall I…?") goes back
+  to Claude once, so it can show the picture first.
+- An image that finishes loading no longer pushes the question card out of view.
+- Conversations already open get the new tool the next time they start (restart the app after updating).
+
 ## 0.26.0 (2026-12-04)
 
 - Phone: the whole chat on your phone, live. The phone page lists the app's conversations (the orchestrator and
