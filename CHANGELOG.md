@@ -4,6 +4,16 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.28.0 (2026-12-07)
+
+## The desktop pet announces and waits for you
+
+- When a question or request arrives while the app is out of focus, the pet walks in and keeps **hopping and waving** with a short notice. **Click it to open the message.** On its own it never opens anything and never takes your keyboard.
+- The notice has no buttons, and the second click of a double click cannot answer by accident.
+- A new question no longer replaces the one you are answering: it waits until you close that one.
+- If the waiting question is solved elsewhere and another one is still open, the pet switches to that one.
+- The helper's own answer follows the same rule when you closed its panel. Fixed: after an answer arrived with the pet away, the shortcut could stop opening it.
+
 ## 0.27.0 (2026-12-07)
 
 - What Claude wants you to see before a question (text, a table, a screenshot, a video) now arrives whole. On
