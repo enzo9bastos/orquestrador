@@ -107,6 +107,8 @@
         "casa": { "type": "control_cancel_request" }, "campos": ["request_id"], "estatico": ["control_cancel_request"] },
       { "id": "resposta:can_use_tool (allow/deny)", "tipo": "estatico", "depende": true, "onde": "conversa.js responder()",
         "estatico": ["updatedInput", "behavior", "allow", "deny"] },
+      { "id": "mcp do app (mostrar)", "tipo": "estatico", "depende": true, "onde": "mostrar.js + conversa.js tratar() mcp_message",
+        "estatico": ["mcp_message", "mcp_response", "anthropic/alwaysLoad", "--allowedTools"] },
       { "id": "transcript", "tipo": "transcript", "depende": true, "onde": "conversa.js arqTranscript()/historicoDoTranscript(), comandos-app.js sessoes()",
         "campos": ["type", "uuid", "message", "timestamp", "isSidechain?", "isMeta?"], "titulo": ["customTitle"] }
     ]

@@ -1047,6 +1047,6 @@ test('a conversa do Claude sobe sabendo que o usuário não vê o pensamento nem
   const a = c.argumentos();
   const instr = a[a.indexOf('--append-system-prompt') + 1];
   assert.match(instr, /não vê o seu pensamento, a saída das ferramentas nem os arquivos que você leu/);
-  assert.match(instr, /Antes de uma pergunta \(AskUserQuestion\), escreva o contexto em texto/);
-  assert.match(instr, /Não diga "acima" sobre algo que não está escrito ou mostrado/);
+  assert.match(instr, /antes de perguntar.*use a ferramenta mcp__orq-app__mostrar com o texto completo/);
+  assert.match(instr, /Não diga "acima" sobre algo que não foi mostrado/);
 });

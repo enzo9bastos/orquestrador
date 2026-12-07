@@ -58,6 +58,7 @@ function itensDoEvento(ev, { midia = () => null, imagem = () => null } = {}) {
     for (const b of (ev.message && ev.message.content) || []) {
       if (!b) continue;
       if (b.type === 'text' && String(b.text || '').trim()) out.push({ k: 'claude', texto: trocarMidias(cauda(b.text, MAX_TEXTO), midia) });
+      else if (b.type === 'nota') out.push({ k: 'nota', texto: cauda(b.text, MAX_TEXTO) });
       else if (b.type === 'tool_use' && b.name !== 'AskUserQuestion') out.push({ k: 'ferramenta', ...resumoFerramenta(b.name, b.input || {}) });
     }
     return out;

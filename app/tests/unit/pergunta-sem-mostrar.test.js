@@ -37,7 +37,7 @@ test('o caso da print: só pensamento e "o exemplo acima…?" → volta ao Claud
   assert.ok(!avisos.some((a) => a.tipo === 'pedido'), 'não chama a pessoa');
   assert.strictEqual(negadas().length, 1);
   assert.strictEqual(negadas()[0].response.request_id, 'r1');
-  assert.match(negadas()[0].response.response.message, /não escreveu nada que ele possa ver/);
+  assert.match(negadas()[0].response.response.message, /nada do que você escreveu antes dela chegou a ele/);
   assert.match(negadas()[0].response.response.message, /!\[legenda\]\(\/caminho\/completo\/arquivo\)/);
   assert.ok(eventos.some((e) => e.tipo === 'aviso' && /Pergunta devolvida ao Claude/.test(e.texto)), 'a tela diz o que houve');
 });
@@ -114,6 +114,14 @@ test('fala de vídeo sem pedir para avaliar, ou diz "por exemplo" → vira cart�
   assert.strictEqual(negadas().length, 0);
   assert.strictEqual(viraCartao('r1'), true);
   assert.strictEqual(viraCartao('r2'), true);
+});
+
+test('o caso de 07/12: "pelos prints de antes e depois, abro o PR?" sem print à vista → volta, e a mensagem ensina a ferramenta', () => {
+  const { c, negadas, viraCartao } = nova('p12');
+  c.tratar(pensou('Os pacotes estão prontos, mas são prints de bancada.'));
+  c.tratar(pergunta('r1', 'Seleção de e-mails: pelos prints de antes e depois, abro o PR na homologação para você testar?', 'E-mails #56'));
+  assert.strictEqual(viraCartao('r1'), false);
+  assert.match(negadas()[0].response.response.message, /mcp__orq-app__mostrar/);
 });
 
 test('permissão de ferramenta (não pergunta) não passa pela trava', () => {

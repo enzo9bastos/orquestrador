@@ -480,6 +480,8 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 }
 .saida-ferramenta { color: var(--fg-3); background: var(--bg-afundado); }
 
+/* Resumo curto do que o Claude escreveu antes de uma ferramenta (mostrar.js). */
+.nota-claude { font-size: 12.5px; line-height: 1.5; color: var(--fg-3); padding: 2px 0 2px 10px; border-left: 2px solid var(--borda); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .aviso-conversa { align-self: center; font-size: 12px; color: var(--fg-4); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--borda); }
 .aviso-conversa.erro { color: var(--perigo); border-color: color-mix(in srgb, var(--perigo) 40%, transparent); }
 

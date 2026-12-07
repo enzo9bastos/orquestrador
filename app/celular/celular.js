@@ -256,6 +256,9 @@
       el.className = 'msg shell';
       const situacao = it.estado === 'rodando' ? 'rodando…' : it.tempoEsgotado ? 'parou em 2 minutos' : it.parado ? 'parado' : it.codigo === 0 ? 'terminou bem' : `terminou com código ${it.codigo == null ? '?' : it.codigo}`;
       el.innerHTML = `<p class="rotulo">Comando no computador · <span class="sh-estado">${situacao}</span></p><pre class="comando">$ ${esc(it.comando)}</pre>${it.saida ? `<pre class="comando saida">${esc(it.saida)}</pre>` : ''}${it.erro ? `<pre class="comando saida erro-saida">${esc(it.erro)}</pre>` : ''}`;
+    } else if (it.k === 'nota') {
+      el.className = 'msg nota'; // resumo do que o Claude escreveu antes de uma ferramenta
+      el.textContent = it.texto;
     } else if (it.k === 'aviso') {
       el.className = `msg aviso${it.erro ? ' erro' : ''}`;
       el.textContent = it.texto;

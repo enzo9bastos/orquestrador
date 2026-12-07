@@ -405,6 +405,28 @@ leitor.on('line', (l) => {
     sai({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [{ header: 'Esconder', question: 'O exemplo acima está bom?', multiSelect: false, options: [{ label: 'Sim', description: 'Faço igual nos outros.' }, { label: 'Não' }] }] } } });
     return;
   }
+  // O caso de 07/12, na forma do CLI 2.1.337: o texto de antes da pergunta chega só como resumo
+  // (thinking); com a pergunta devolvida, ele usa a ferramenta "mostrar" do app e pergunta de novo.
+  m = /^perde o texto, mostra (\S+) e pergunta$/.exec(t);
+  if (m) {
+    const entrada = { questions: [{ header: 'E-mails', question: 'Pelos prints de antes e depois, abro o PR na homologação?', multiSelect: false, options: [{ label: 'Abrir' }, { label: 'Ajustar' }] }] };
+    const perguntar = (id, depois) => {
+      sai({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: `tu-${id}`, name: 'AskUserQuestion', input: entrada }] } });
+      esperando.set(id, depois);
+      sai({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: entrada } });
+    };
+    sai({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'Os prints estão prontos, mas são de bancada.\n\n', signature: 'x' }] } });
+    perguntar('mp-1', () => {
+      const texto2 = `## Antes e depois\n\n| tela | muda |\n|---|---|\n| lista | caixinha à vista |\n\n![Depois](${m[1]})`;
+      sai({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'tu-mostrar', name: 'mcp__orq-app__mostrar', input: { texto: texto2 } }] } });
+      esperando.set('mp-2', (r) => {
+        sai({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-mostrar', content: r.response.mcp_response.result.content }] } });
+        perguntar('mp-3', () => { texto('respondida'); fim(); });
+      });
+      sai({ type: 'control_request', request_id: 'mp-2', request: { subtype: 'mcp_message', server_name: 'orq-app', message: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'mostrar', arguments: { texto: texto2 } } } } });
+    });
+    return;
+  }
   // Plano pronto: pede para sair do modo Planejar, com o plano em Markdown (forma do 2.1.326).
   if (t === 'pede para sair do plano') {
     const id = `perm-${Date.now().toString(36)}`;

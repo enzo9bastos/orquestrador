@@ -62,6 +62,9 @@
     colado = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 80;
   });
   function rolar() { if (colado) caixa.scrollTop = caixa.scrollHeight; }
+  // Imagem e vídeo crescem quando carregam: quem estava no fim continua no fim (senão o cartão da
+  // pergunta que vem depois da imagem sai da vista).
+  for (const ev of ['load', 'loadedmetadata']) caixa.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('.midia-conversa')) rolar(); }, true);
 
   // --- pedaços da conversa ------------------------------------------------
   // Horário do evento sendo desenhado: undefined fora de um evento (texto
@@ -308,6 +311,16 @@
     noGrupo(el);
   }
 
+  // O resumo curto que a API manda no lugar do que o Claude escreveu antes de uma ferramenta
+  // (mostrar.js): letra pequena, fora do "copiar resposta".
+  function notaClaude(t) {
+    const el = document.createElement('div');
+    el.className = 'nota-claude';
+    el.title = 'Resumo do que o Claude escreveu antes de usar uma ferramenta';
+    el.textContent = t;
+    noGrupo(el);
+  }
+
   // Bloco de código na conversa: Copiar e "▶ Terminal" (escreve no terminal
   // do app sem executar; a pessoa confere e aperta Enter).
   function botoesDeCodigo(raiz) {
@@ -544,6 +557,7 @@
     } else if (ev.tipo === 'assistant') {
       for (const b of ev.message.content || []) {
         if (b.type === 'text') { limparRascunho(); textoClaude(b.text); }
+        else if (b.type === 'nota') notaClaude(b.text);
         else if (b.type === 'tool_use') linhaFerramenta(b);
       }
       if (ev.naoDisponivel) avisoIndisponivel(ev);
