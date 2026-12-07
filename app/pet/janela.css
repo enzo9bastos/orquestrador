@@ -11,6 +11,11 @@ body { position: relative; font: 13px var(--sans); color: var(--fg); }
 .aj-bolha[hidden] { display: none; }
 .aj-bolha::after { content: ''; position: absolute; top: 100%; right: 54px; border: 6px solid transparent; border-top-color: var(--borda-forte); }
 .aj-bolha-acoes { display: flex; gap: 6px; }
+/* Mensagem esperando o clique: o aviso fica um pouco mais alto, para o pulo não bater nele. */
+.aj-bolha.aviso { bottom: 100px; gap: 2px; font-weight: 600; }
+.aj-bolha.aviso #bolha-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.aj-bolha-dica { font-size: 11.5px; font-weight: 400; color: var(--claude); }
+.aj-bolha-dica[hidden] { display: none; }
 .aj-bolha-acoes:empty { display: none; }
 .aj-bolha-acoes .botao, .aj-bolha-acoes .botao-texto { margin: 0; height: 26px; }
 .aj-menu { position: absolute; right: 8px; bottom: 82px; max-width: calc(100% - 16px); box-sizing: border-box; margin: 0; padding: 4px; list-style: none; background: var(--bg-elevado); border: 1px solid var(--borda-forte); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font-size: 12.5px; }
@@ -208,6 +213,13 @@ body { position: relative; font: 13px var(--sans); color: var(--fg); }
 .aj-pet.dissolve .pet-vira { animation: aj-dissolve 1.3s ease-in forwards; }
 @keyframes aj-dissolve { 0% { opacity: 1; scale: 1 1; filter: blur(0); } 60% { opacity: .6; scale: 1.25 .8; filter: blur(1px); } 100% { opacity: 0; scale: 1.6 .5; filter: blur(4px); } }
 
+/* Pulando com uma mensagem: dois pulos e uma pausa, sem parar, até o clique (todas as espécies). */
+.aj-pet.aj-pet.aj-pet.avisando:not(.arrastado):not(.voando) .pet-vira { animation: aj-avisa 1.5s ease-in-out infinite; }
+/* E acenando: com o braço direito; gravando (a câmera está nele), com o esquerdo. O passarinho já bate as asas. */
+.aj-pet.aj-pet.aj-pet.avisando:not(.arrastado):not(.voando):not(.gravando):not([data-especie="passarinho"]) .braco-d { animation: acenar .32s ease-in-out infinite alternate; }
+.aj-pet.aj-pet.aj-pet.avisando.gravando:not(.arrastado):not(.voando):not([data-especie="passarinho"]) .braco-e { animation: aj-acena-e .32s ease-in-out infinite alternate; }
+@keyframes aj-acena-e { from { transform: translateY(-1px) rotate(20deg); } to { transform: translateY(-2px) rotate(70deg); } }
+@keyframes aj-avisa { 0%, 56%, 100% { translate: 0 0; scale: 1 1; } 6% { scale: 1.1 .88; } 16% { translate: 0 -15px; scale: .95 1.07; } 27% { translate: 0 0; scale: 1.1 .88; } 39% { translate: 0 -11px; scale: .96 1.05; } 50% { translate: 0 0; scale: 1.07 .92; } }
 @media (prefers-reduced-motion: reduce) {
   .aj-pet *, .aj-pet::after { animation: none !important; }
   .aj-pet .pet-svg { rotate: none !important; translate: none !important; }

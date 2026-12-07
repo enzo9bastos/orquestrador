@@ -147,6 +147,28 @@ test('pet: resposta dada no ajudante vai para a conversa ou para o agente certo'
   assert.strictEqual(ajudante.responder({ id: 'conversa:orquestrador:r1', respostas: {} }), false, 'a mesma não responde duas vezes');
 });
 
+// 07/12: o bichinho espera o clique com a mensagem guardada. Eram duas e a que ele abriria foi
+// resolvida no app: passa a esperar com a outra (o clique não abre uma pergunta que já não existe).
+test('pet: a mensagem guardada foi resolvida e outra ainda espera: ele troca pela outra', async () => {
+  const enviadas = [];
+  ajudante.ligar({ janela: () => ({ isFocused: () => false, isMinimized: () => false }), presenca: async () => ({ foco: 'outro', visivel: false }), conversa: {}, enviarTela: () => {} });
+  const um = { id: 'q1', texto: 'Uma', conversa: 'a', item: { tipo: 'permissao', reqId: '1' } };
+  const dois = { id: 'q2', texto: 'Outra', conversa: 'b', item: { tipo: 'permissao', reqId: '2' } };
+  ajudante._teste.espiar((m) => enviadas.push(m));
+  try {
+    ajudante.pendencias([um, dois]);
+    for (let i = 0; i < 100 && !enviadas.some((m) => m.t === 'pendencia'); i++) await new Promise((x) => setTimeout(x, 20)); // o aviso normal, pelo relógio dele
+    ajudante._teste.receber({ t: 'visivel', visivel: true });
+    enviadas.length = 0;
+    ajudante.pendencias([dois]);
+    await new Promise((x) => setTimeout(x, 20));
+    assert.deepStrictEqual(enviadas.filter((m) => m.t === 'pendencia').map((m) => [m.id, m.texto]), [['q2', 'Outra']]);
+    ajudante.pendencias([dois]);
+    await new Promise((x) => setTimeout(x, 20));
+    assert.strictEqual(enviadas.filter((m) => m.t === 'pendencia').length, 1, 'uma vez só');
+  } finally { ajudante._teste.receber({ t: 'visivel', visivel: false }); ajudante.pendencias([]); ajudante._teste.espiar(null); }
+});
+
 // Pedido de 04/12 (celular): a resposta que vem do celular usa o mesmo caminho do bichinho
 // (ajudante.resolver), sem falar com a janelinha; a mesma pendência não responde duas vezes,
 // e o "Feito" de um pedido de ação tira a pendência.

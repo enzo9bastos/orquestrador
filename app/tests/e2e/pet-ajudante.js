@@ -37,9 +37,14 @@ async function acompanhar(especie, noMeio) {
     };
   } finally { p.kill(); }
 }
+// Desde 2026-12-07 a mensagem só abre com o clique da pessoa no bichinho. Estes códigos rodam na
+// janelinha: CLICAR clica nele; ABRIR clica se ele está avisando e diz se a pergunta já está aberta
+// (passado o meio segundo em que ela ignora cliques).
+const CLICAR = "(() => { const p = document.getElementById('pet'); for (const t of ['pointerdown', 'pointerup']) p.dispatchEvent(new PointerEvent(t, { button: 0, pointerId: 1, screenX: 5, screenY: 5 })); return 1; })()";
+const ABRIR = `(async () => { const q = document.getElementById('pergunta'); if (q.hidden && document.getElementById('pet').classList.contains('avisando')) ${CLICAR}; if (q.hidden) return false; await new Promise((x) => setTimeout(x, 550)); return true; })()`;
 const varia = (ys) => Math.max(...ys) - Math.min(...ys);
 
 // O nome do teste de antes, o mesmo nos três arquivos (cada um com uma parte dos subtestes).
 const NOME = 'ajudante fora do app: chegada e saída de cada espécie';
 
-module.exports = { acompanhar, varia, semTela, NOME };
+module.exports = { CLICAR, ABRIR, acompanhar, varia, semTela, NOME };

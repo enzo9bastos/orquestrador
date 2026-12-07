@@ -225,6 +225,7 @@ test('ciclo com servidor falso: a mensagem com anexo chega, é baixada e mostrad
 // O balão do bichinho (janelinha própria, outro processo): miniatura pequena com clique para
 // ampliar, o mesmo aviso, e Aprovar; sem miniatura, manda abrir a aba Recados e não aprova.
 const { spawn } = require('child_process');
+const { ABRIR } = require('./pet-ajudante');
 const readline = require('readline');
 test('balão do bichinho: miniatura, aviso e Aprovar; imagem sem miniatura não aprova às cegas', { skip: !process.env.DISPLAY && 'sem tela (DISPLAY)' }, async (t) => {
   const p = spawn(process.env.ORQ_ELECTRON, [path.join(__dirname, '../../pet/main.js'), '--ozone-platform=x11'], { stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, ORQ_PET_TESTE: '1', HOME: pastaTemporaria('orq-tela-') } });
@@ -240,6 +241,7 @@ test('balão do bichinho: miniatura, aviso e Aprovar; imagem sem miniatura não 
   const item = (anexos) => ({ tipo: 'aprovacao', recado: 'e7', canal: true, quem: 'Bruno', titulo: 'Erro', texto: 'segue o print', motivo: 'vai sair deste computador; tem 2 anexos: espera você ver e aprovar', anexos, avisoAnexo: { dias: 7, mb: 5 } });
   manda({ t: 'visual', visual: { especie: 'gatinho', cor: 'azul', itens: {} }, tema: 'dark' });
   manda({ t: 'pendencia', texto: 'Recado para Bruno espera você aprovar', total: 1, id: 'aprovar:e7', item: item([{ nome: 'erro.png', tipo: 'png', bytes: 2048, imagem: true, dataUrl: url }, { nome: 'rel.pdf', tipo: 'pdf', bytes: 300, imagem: false, dataUrl: null }]) });
+  await ate(ABRIR);
   await ate("!document.getElementById('pergunta').hidden && !!document.querySelector('#pg-corpo img.aj-rc-mini')");
   const c = await js("({ aviso: document.querySelector('.aj-rc-aviso').innerText, nomes: [...document.querySelectorAll('#pg-corpo figcaption, #pg-corpo .aj-motivo')].map((x) => x.innerText), aprovar: !!document.querySelector('[data-pg=permitir]'), largura: Math.round(document.querySelector('.aj-rc-mini').getBoundingClientRect().width), nat: document.querySelector('.aj-rc-mini').naturalWidth })");
   assert.match(c.aviso, /^Quem tiver o link abre por 7 dias: não mande print com senha, token ou dado pessoal ou de cliente; recorte a tela antes\. Cada arquivo pode ter até 5 MB/);
@@ -250,8 +252,10 @@ test('balão do bichinho: miniatura, aviso e Aprovar; imagem sem miniatura não 
   await js("document.querySelector('[data-pg=permitir]').click()");
   const r = await espera((m) => m.t === 'responder');
   assert.deepStrictEqual([r.id, r.permitir], ['aprovar:e7', true]);
+  manda({ t: 'respondido', ok: true });
   // Miniatura que não pôde ser montada: sem Aprovar, com o aviso para abrir a aba Recados.
   manda({ t: 'pendencia', texto: 'Recado para Bruno espera você aprovar', total: 1, id: 'aprovar:e8', item: item([{ nome: 'quebrada.png', tipo: 'png', bytes: 50, imagem: true, dataUrl: null }]) });
+  await ate(ABRIR);
   await ate("!!document.querySelector('#pg-corpo .aj-erro')");
   assert.deepStrictEqual(await js("({ erro: document.querySelector('#pg-corpo .aj-erro').innerText, aprovar: !!document.querySelector('[data-pg=permitir]'), negar: !!document.querySelector('[data-pg=nao]') })"),
     { erro: 'Abra na aba Recados para ver a imagem antes de aprovar.', aprovar: false, negar: true }, 'sem Enviar, mas "Não enviar" continua (desde 30/11 ele abre o porquê antes)');

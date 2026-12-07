@@ -10,6 +10,7 @@ const assert = require('node:assert');
 const path = require('path');
 const readline = require('readline');
 const { spawn } = require('child_process');
+const { CLICAR } = require('./pet-ajudante');
 
 test('bichinho fora do app com reunião sendo gravada: aviso que some não leva ele embora', { skip: !process.env.DISPLAY && 'sem tela (DISPLAY) para o modo X11' }, async (t) => {
   const env = { ...process.env, ORQ_PET_TESTE: '1', HOME: pastaTemporaria('orq-tela-') };
@@ -74,6 +75,8 @@ test('bichinho fora do app com reunião sendo gravada: aviso que some não leva 
 
   await t.test('gravando: a pessoa dispensou o aviso com "OK", e ele fica', async () => {
     await aviso();
+    await js(CLICAR); // o aviso só abre os botões com o clique nele
+    await dorme(600);
     await js("document.querySelector('#bolha [data-acao=depois]').click(); 1");
     await ficou('dispensou com OK');
   });

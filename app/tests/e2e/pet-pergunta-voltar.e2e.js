@@ -7,6 +7,7 @@ const assert = require('node:assert');
 const path = require('path');
 const readline = require('readline');
 const { spawn } = require('child_process');
+const { ABRIR } = require('./pet-ajudante');
 const { pastaTemporaria } = require('../temporarias');
 
 test('balão de perguntas do bichinho: voltar às perguntas de antes', { skip: !process.env.DISPLAY && 'sem tela (DISPLAY) para o modo X11' }, async (t) => {
@@ -32,7 +33,7 @@ test('balão de perguntas do bichinho: voltar às perguntas de antes', { skip: !
       { question: 'Quais setores?', multiSelect: true, options: [{ label: 'Compras' }, { label: 'Financeiro' }, { label: 'TI' }] },
       { question: 'Quando começa?', options: [{ label: 'Hoje' }, { label: 'Segunda' }] },
     ] } });
-  for (let i = 0; i < 80 && !(await js("!document.getElementById('pergunta').hidden")); i++) await new Promise((x) => setTimeout(x, 100));
+  for (let i = 0; i < 80 && !(await js(ABRIR)); i++) await new Promise((x) => setTimeout(x, 100));
 
   await t.test('na 1ª pergunta não há "‹ Voltar"; da 2ª em diante, há', async () => {
     assert.match(await passo(), /^pergunta 1 de 3$/);

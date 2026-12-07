@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const path = require('path');
 const readline = require('readline');
 const { spawn } = require('child_process');
+const { ABRIR } = require('./pet-ajudante');
 const { abrirApp } = require('./app');
 
 test('bichinho no app: menu e guarda-roupa', async (t) => {
@@ -106,7 +107,7 @@ test('ajudante fora do app: protocolo da janelinha', { skip: !process.env.DISPLA
   const js = async (codigo) => { recebidas.length = 0; manda({ t: 'js', codigo }); return (await espera((m) => m.t === 'js')).r; };
   manda({ t: 'pendencia', texto: 'O orquestrador tem uma pergunta', total: 1, conversa: 'orquestrador', id: 'conversa:orquestrador:r1',
     item: { tipo: 'pergunta', quem: 'O orquestrador', reqId: 'r1', perguntas: [{ header: 'Ordem', question: 'Qual ordem vale?', options: [{ label: 'A primeira', description: 'como em 23/10' }, { label: 'A nova' }] }, { question: 'Grava agora?', multiSelect: true, options: [{ label: 'Sim' }, { label: 'Depois' }] }] } });
-  for (let i = 0; i < 80 && !(await js("!document.getElementById('pergunta').hidden")); i++) await new Promise((x) => setTimeout(x, 100));
+  for (let i = 0; i < 80 && !(await js(ABRIR)); i++) await new Promise((x) => setTimeout(x, 100));
   assert.match(await js("document.getElementById('pg-corpo').innerText"), /Qual ordem vale\?[\s\S]*A primeira[\s\S]*como em 23\/10[\s\S]*A nova/);
   assert.strictEqual((await estado()).conversaAberta, true, 'janela grande para caber a pergunta');
   await js("document.querySelector('[data-op=\"A nova\"]').click()");
@@ -152,7 +153,7 @@ test('ajudante fora do app: o bichinho traz a aprovação', { skip: !process.env
     manda({ t: 'pendencia', texto: 'Recado para Bruno espera você aprovar', total: 1, id: 'aprovar:e9',
       item: { tipo: 'aprovacao', recado: 'e9', canal: true, quem: 'Bruno', titulo: 'Deploy', texto: 'pode ser às 17h', motivo: 'vai sair deste computador; decisão: espera você aprovar' } });
     assert.strictEqual((await estado()).especie, 'gatinho', 'o bichinho de sempre');
-    for (let i = 0; i < 80 && !(await js("!document.getElementById('pergunta').hidden")); i++) await new Promise((x) => setTimeout(x, 100));
+    for (let i = 0; i < 80 && !(await js(ABRIR)); i++) await new Promise((x) => setTimeout(x, 100));
     assert.match(await js("document.getElementById('pg-corpo').innerText"), /Recado para Bruno — Deploy[\s\S]*pode ser às 17h[\s\S]*espera você aprovar/);
     // Desde 30/11: o texto para ler; "Editar" libera o campo; "Não enviar" abre o porquê.
     const botoes = () => js("[...document.querySelectorAll('#pg-acoes [data-pg]')].map((b) => b.textContent)");
@@ -185,7 +186,7 @@ test('ajudante fora do app: pergunta com resposta secreta não tem campo no bich
     manda({ t: 'visual', visual: { cor: 'azul', itens: {} }, tema: 'dark' });
     manda({ t: 'pendencia', texto: 'O orquestrador tem uma pergunta para você', total: 1, conversa: 'orquestrador', id: 'conversa:orquestrador:cx-99',
       item: { tipo: 'pergunta', quem: 'O orquestrador', reqId: 'cx-99', perguntas: [{ id: 'qa', header: 'Acesso', question: 'Qual a senha?', isSecret: true, isOther: true, options: [] }] } });
-    for (let i = 0; i < 80 && !(await js("!document.getElementById('pergunta').hidden")); i++) await new Promise((x) => setTimeout(x, 100));
+    for (let i = 0; i < 80 && !(await js(ABRIR)); i++) await new Promise((x) => setTimeout(x, 100));
     assert.match(await js("document.getElementById('pg-corpo').innerText"), /resposta secreta: responda no app/);
     assert.strictEqual(await js("document.querySelectorAll('#pergunta textarea, #pergunta input').length"), 0, 'nenhum campo para digitar');
     assert.strictEqual(await js("!!document.querySelector('[data-pg=app]')"), true, 'só o botão de abrir o app');
@@ -195,6 +196,9 @@ test('ajudante fora do app: pergunta com resposta secreta não tem campo no bich
     await new Promise((x) => setTimeout(x, 500));
     manda({ t: 'pendencia', texto: 'O orquestrador tem uma pergunta para você', total: 1, conversa: 'orquestrador', id: 'conversa:orquestrador:cx-100',
       item: { tipo: 'pergunta', quem: 'O orquestrador', reqId: 'cx-100', perguntas: [{ id: 'qa', question: 'Qual a senha?', isSecret: true, options: [] }] } });
+    // A primeira ainda está aberta: a seguinte espera ela fechar e o clique.
+    await js("document.getElementById('pg-fechar').click(); 1");
+    for (let i = 0; i < 50 && !(await js(ABRIR)); i++) await new Promise((x) => setTimeout(x, 100));
     for (let i = 0; i < 50 && !/secret answer/.test(await js("document.getElementById('pg-corpo').innerText")); i++) await new Promise((x) => setTimeout(x, 100));
     assert.match(await js("document.getElementById('pg-corpo').innerText"), /^Question with a secret answer: answer it in the app\.$/);
   } finally { p.kill(); }
@@ -233,7 +237,7 @@ test('ajudante fora do app: quando o usuário vai direto ao app, o aviso sai; re
   const pergunta = (n, perguntas) => manda({ t: 'pendencia', texto: 'O orquestrador tem uma pergunta para você', total: 1, conversa: 'orquestrador', id: `conversa:orquestrador:n${n}`,
     item: { tipo: 'pergunta', quem: 'O orquestrador', reqId: `n${n}`, perguntas } });
   const UMA = [{ question: 'Onde fica o campo?', options: [{ label: 'No painel' }, { label: 'Na lista' }] }];
-  const perguntaAberta = async () => { for (let i = 0; i < 100 && !(await js("!document.getElementById('pergunta').hidden")); i++) await dorme(100); assert.ok(await js("!document.getElementById('pergunta').hidden"), 'a pergunta abriu no bichinho'); };
+  const perguntaAberta = async () => { for (let i = 0; i < 100 && !(await js(ABRIR)); i++) await dorme(100); assert.ok(await js("!document.getElementById('pergunta').hidden"), 'a pergunta abriu no bichinho'); };
   const saiu = async () => { recebidas.length = 0; await espera((m) => m.t === 'visivel' && !m.visivel, 20000); assert.strictEqual((await estado()).modo, 'escondido'); };
   const ficou = async (porque) => { await dorme(1800); const e = await estado(); assert.strictEqual(e.modo, 'parado', porque); };
   try {

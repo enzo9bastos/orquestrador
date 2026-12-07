@@ -55,7 +55,8 @@ function gravarVisual(v) {
 const aparencia = () => { const c = config.ler(); return { visual: ler().visual, destaque: c.destaque || null, tema: c.tema || 'dark', idioma: c.idioma || 'pt-BR' }; };
 
 // --- processo da janelinha ---------------------------------------------------
-function mandar(m) { if (proc && proc.stdin.writable) proc.stdin.write(JSON.stringify(m) + '\n'); }
+let espia = null; // só nos testes de unidade (não há janelinha): vê o que iria para ela
+function mandar(m) { if (espia) espia(m); if (proc && proc.stdin.writable) proc.stdin.write(JSON.stringify(m) + '\n'); }
 function iniciar() {
   if (proc || TESTE) return;
   const args = [path.join(__dirname, 'pet', 'main.js'), '--ozone-platform=x11', '--enable-transparent-visuals'];
@@ -225,6 +226,7 @@ function recolher() { mandar({ t: 'sumir' }); }
 const ESPERA_AVISO = TESTE ? 50 : 6000;
 let atuais = new Map();
 let mostrando = null;
+let naEspera = null; // a pendência que abre quando a pessoa clica no bichinho
 // Reconferir enquanto o app está à vista; sem como saber, esperar mais antes de sair.
 const RECONFERE = TESTE ? 60 : 30000;
 const ESPERA_RESERVA = TESTE ? 120 : 2 * 60 * 1000;
@@ -277,6 +279,9 @@ function pendencias(lista) {
   const novas = lista.filter((p) => !vistas.has(p.id));
   for (const p of novas) vistas.add(p.id);
   if (mostrando && ![...mostrando].some((id) => atuais.has(id))) { mostrando = null; pararVigiaAVista(); mandar({ t: 'resolvida' }); }
+  // Eram várias e a que ele abriria já foi resolvida: com ele ainda lá fora, passa a esperar com a
+  // próxima (o clique não pode abrir uma pergunta que já não existe).
+  else if (mostrando && fora && naEspera && !atuais.has(naEspera)) { naEspera = null; confirmarAviso([...mostrando]).catch(() => {}); }
   if (novas.length && ler().avisarFora) {
     const ids = novas.map((p) => p.id);
     const t = setTimeout(() => confirmarAviso(ids), ESPERA_AVISO);
@@ -294,6 +299,7 @@ async function confirmarAviso(ids, { reserva = false } = {}) {
   if (!ainda.length) return null;
   iniciar();
   mostrando = new Set(ainda.map((p) => p.id));
+  naEspera = ainda[0].id;
   vigiarAVista();
   const texto = ainda.length === 1 ? ainda[0].texto : `${ainda.length} coisas esperando por você`;
   const msg = { t: 'pendencia', texto, total: atuais.size, conversa: ainda[0].conversa || null, id: ainda[0].id, item: ainda[0].item || null };
@@ -405,4 +411,4 @@ function atualizarAparencia() { mandar({ t: 'visual', ...aparencia() }); }
 // O usuário escreveu ao orquestrador: o pedido de ação já foi visto.
 function limparAcoes(conversa) { for (const [id, p] of acoes) if (p.conversa === conversa) acoes.delete(id); }
 
-module.exports = { resolver, atuaisLista: () => [...atuais.values()], reuniao, _comandoCaptura: comandoCaptura, acoesAbertas: () => [...acoes.keys()], limparAcoes, pedeAcao, atualizarAparencia, ligar, desligar, ler, gravar, gravarVisual, chamar, passear, recolher, pendencias, pendenciaDeConversa, confirmarAviso, appEmFoco, conferirAVista, responder, aviso, instalarAtalho, atalhoInstalado, estaFora: () => fora, CONVERSA, SOQUETE };
+module.exports = { _teste: { espiar: (f) => { espia = f; }, receber }, resolver, atuaisLista: () => [...atuais.values()], reuniao, _comandoCaptura: comandoCaptura, acoesAbertas: () => [...acoes.keys()], limparAcoes, pedeAcao, atualizarAparencia, ligar, desligar, ler, gravar, gravarVisual, chamar, passear, recolher, pendencias, pendenciaDeConversa, confirmarAviso, appEmFoco, conferirAVista, responder, aviso, instalarAtalho, atalhoInstalado, estaFora: () => fora, CONVERSA, SOQUETE };

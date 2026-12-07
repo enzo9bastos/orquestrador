@@ -38,7 +38,16 @@
   // Balão fixo (ms = 0: um aviso esperando você) e falas passageiras: a fala
   // passageira aparece por cima e, quando some, o aviso fixo volta.
   let fixo = null;
-  function mostrarBolha(texto, acoes) {
+  // Mensagem esperando o clique (pedido de 2026-12-07): ele chega, fica pulando com o aviso e só
+  // abre quando a pessoa clica nele. Sozinho, nunca abre nada nem pega o teclado. O aviso fica por
+  // baixo do balão fixo e das falas: quando eles somem, ele volta. Com uma pergunta aberta, a
+  // seguinte espera calada até essa fechar.
+  let espera = null; // { texto, abrir }
+  const avisando = () => !!espera && !pg;
+  function mostrarBolha(texto, acoes, dica = '') {
+    $('bolha').classList.toggle('aviso', !!dica);
+    $('bolha-dica').textContent = dica;
+    $('bolha-dica').hidden = !dica;
     $('bolha-texto').textContent = texto;
     $('bolha-acoes').innerHTML = acoes.map((a, i) => `<button type="button" class="${i ? 'botao-texto' : 'botao primario'}" data-acao="${a[0]}">${esc(a[1])}</button>`).join('');
     $('bolha').hidden = false;
@@ -47,9 +56,32 @@
     clearTimeout(tBolha);
     if (!ms) fixo = { texto, acoes };
     mostrarBolha(texto, acoes);
-    if (ms) tBolha = setTimeout(() => { if (fixo) mostrarBolha(fixo.texto, fixo.acoes); else $('bolha').hidden = true; }, ms);
+    if (ms) tBolha = setTimeout(repor, ms);
   }
-  const calar = () => { clearTimeout(tBolha); fixo = null; $('bolha').hidden = true; };
+  // O que fica no balão quando ninguém está falando: o balão fixo, o aviso da mensagem ou nada.
+  function repor() {
+    clearTimeout(tBolha);
+    classe('avisando', avisando());
+    if (fixo) mostrarBolha(fixo.texto, fixo.acoes);
+    else if (avisando()) mostrarBolha(espera.texto, [], 'Clique em mim para abrir');
+    else $('bolha').hidden = true;
+  }
+  const calar = () => { fixo = null; repor(); };
+  function avisar(texto, abrir) { espera = { texto, abrir }; repor(); }
+  // O clique da pessoa no bichinho: só aqui a mensagem abre.
+  let abriuEm = -Infinity;
+  const acabouDeAbrir = () => performance.now() - abriuEm < 500;
+  function abrirEspera() {
+    const { abrir } = espera;
+    espera = null;
+    abriuEm = performance.now();
+    abrir();
+  }
+  // Acabou com a mensagem aberta: se outra espera, avisa dela; senão, vai embora.
+  function encerrarAviso() {
+    if (espera) { repor(); return; }
+    A.enviar({ t: 'avisoFechado' }); A.enviar({ t: 'irEmbora' });
+  }
 
   // Texto da resposta: parágrafos, **negrito** e `código` (o resto, texto puro).
   function formatar(t) {
@@ -133,12 +165,18 @@
       classe('voando'); A.enviar({ t: 'soltar', vx, vy });
       return;
     }
+    if (avisando()) { abrirEspera(); return; }
+    if (acabouDeAbrir()) return; // o segundo clique de um clique duplo
     // Clique: pula e fala.
     classe('feliz'); setTimeout(() => classe('feliz', false), 900);
     if (rn.gravando && $('reuniao').hidden && $('conversa').hidden) { abrirReuniao('gravando'); return; }
     if ($('conversa').hidden) falar(sorteia(['Oi! Dois cliques para conversar.', 'Tô aqui!', 'Precisa de mim?', 'Hehe']), 1600);
   });
-  pet.addEventListener('dblclick', abrirConversa);
+  // Dois cliques num bichinho com mensagem: o primeiro abre a mensagem, o segundo não faz nada.
+  pet.addEventListener('dblclick', () => { if (!pg && !acabouDeAbrir()) abrirConversa(); });
+  // Perto da borda, a janelinha cresce e o cartão pode nascer debaixo do mouse: o segundo clique
+  // não pode cair numa resposta.
+  for (const id of ['pergunta', 'bolha', 'conversa']) $(id).addEventListener('click', (ev) => { if (acabouDeAbrir()) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
   // O menu tem mais itens do que cabem acima do bichinho: aberto, a janelinha cresce para cima
   // (main.js recebe a altura de que ele precisa) e ele para de andar; fechado, ela volta.
   let passeando = false; // ele está passeando sozinho pela tela (main.js avisa)
@@ -164,9 +202,10 @@
     const a = ev.target.closest('[data-acao]')?.dataset.acao;
     if (!a) return;
     calar(); classe('chamando', false);
-    A.enviar({ t: 'avisoFechado' });
-    if (a === 'ver') { A.enviar({ t: 'abrirApp', conversa: alvoPendencia }); A.enviar({ t: 'irEmbora' }); }
-    else if (a === 'depois') A.enviar({ t: 'irEmbora' });
+    // Balão de outro assunto (a reunião) com uma mensagem ainda esperando: ele não vai embora.
+    if (!espera) A.enviar({ t: 'avisoFechado' });
+    if (a === 'ver') { A.enviar({ t: 'abrirApp', conversa: alvoPendencia }); if (!espera) A.enviar({ t: 'irEmbora' }); }
+    else if (a === 'depois') { if (!espera) A.enviar({ t: 'irEmbora' }); }
     else if (a === 'abrir') A.enviar({ t: 'abrirApp', conversa: 'ajudante' });
     else if (a === 'nota' && rnUltima) pedirReuniao('abrir', { caminho: rnUltima.nota });
     else if (a === 'rn-gravar') { pedirReuniao('comecar', { titulo: '' }); falar(tr('Gravando. Avise as pessoas da reunião que ela está sendo gravada.'), 4000); }
@@ -180,8 +219,9 @@
   // --- pergunta trazida do app: responder aqui mesmo -------------------------
   let pg = null; // { id, item, i, respostas, marcadas }
   function abrirPergunta(id, item) {
-    calar(); menu(false); $('conversa').hidden = true;
+    menu(false); $('conversa').hidden = true; $('reuniao').hidden = true;
     pg = { id, item, i: 0, respostas: {}, marcadas: new Set() };
+    calar();
     $('pergunta').hidden = false;
     A.enviar({ t: 'abrirConversa' });
     desenharPergunta();
@@ -273,7 +313,7 @@
   }
   $('pergunta').addEventListener('click', (ev) => {
     if (!pg) return;
-    if (ev.target.closest('#pg-fechar')) { fecharPergunta(); A.enviar({ t: 'avisoFechado' }); A.enviar({ t: 'irEmbora' }); return; }
+    if (ev.target.closest('#pg-fechar')) { fecharPergunta(); encerrarAviso(); return; }
     const op = ev.target.closest('[data-op]');
     if (op) {
       const q = pg.item.perguntas[pg.i];
@@ -545,20 +585,19 @@
       abrirConversa();
       if (m.capturar) capturar();
     } else if (m.t === 'pendencia' && m.item && (m.item.tipo !== 'pergunta' || (m.item.perguntas || []).length) && (m.item.tipo !== 'acao' || (m.item.comandos || []).length)) {
-      alvoPendencia = m.conversa;
-      classe('chamando'); setTimeout(() => classe('chamando', false), 1500);
-      abrirPergunta(m.id, m.item);
+      if (pg && pg.id === m.id) return; // já está aberta na frente da pessoa
+      avisar(m.texto, () => { alvoPendencia = m.conversa; abrirPergunta(m.id, m.item); });
     } else if (m.t === 'respondido') {
       if (!pg) return;
       if (!m.ok) { pg.enviando = false; desenharPergunta(m.erro); return; }
       fecharPergunta();
       classe('feliz'); falar('Respondido! 👍', 1400);
-      setTimeout(() => { A.enviar({ t: 'avisoFechado' }); A.enviar({ t: 'irEmbora' }); }, 1500);
+      setTimeout(() => { if (!pg) encerrarAviso(); }, 1500);
     } else if (m.t === 'pendencia') {
-      alvoPendencia = m.conversa;
-      classe('chamando');
-      // Só avisar: OK dispensa; abrir o app é opcional.
-      falar(m.texto, 0, [['depois', 'OK'], ['ver', 'Abrir no app']]);
+      // Só avisar: o clique mostra os botões. OK dispensa; abrir o app é opcional.
+      avisar(m.texto, () => { alvoPendencia = m.conversa; falar(m.texto, 0, [['depois', 'OK'], ['ver', 'Abrir no app']]); repor(); });
+    } else if (m.t === 'resolvida') {
+      espera = null; repor();
     } else if (m.t === 'noApp') {
       // O usuário foi direto ao app em vez de responder aqui: o aviso sai de
       // cena. Fica se ele está conversando com o bichinho ou se já começou a
@@ -568,14 +607,14 @@
         const escreveu = [...$('pergunta').querySelectorAll('textarea')].some((e) => e.value.trim());
         if (pg.enviando || pg.i > 0 || pg.marcadas.size || escreveu) return;
         fecharPergunta();
-      } else if (!fixo || $('bolha').hidden) return; // nenhum aviso na tela (ainda chegando, ou já dispensado)
-      calar(); classe('chamando', false);
+      } else if (!espera && (!fixo || $('bolha').hidden)) return; // nenhum aviso na tela (ainda chegando, ou já dispensado)
+      espera = null; calar(); classe('chamando', false);
       A.enviar({ t: 'avisoFechado' }); A.enviar({ t: 'irEmbora' });
     } else if (m.t === 'falar') falar(m.texto, 1800);
     else if (m.t === 'reuniao') aoReuniao(m.estado);
     else if (m.t === 'reuniaoResposta') aoReuniaoResposta(m);
     else if (m.t === 'fecharConversa') { if (!$('conversa').hidden) fecharConversa(); }
-    else if (m.t === 'tchau') { calar(); pg = null; $('pergunta').hidden = true; menu(false); $('conversa').hidden = true; classe('chamando', false); classe('acenando'); falar('Tchau!', 900); setTimeout(() => classe('acenando', false), 1400); }
+    else if (m.t === 'tchau') { espera = null; pg = null; calar(); $('pergunta').hidden = true; menu(false); $('conversa').hidden = true; classe('chamando', false); classe('acenando'); falar('Tchau!', 900); setTimeout(() => classe('acenando', false), 1400); }
     else if (m.t === 'gesto') { const g = sorteia(['dancando', 'acenando', 'sentado', 'espreguicando']); classe(g); setTimeout(() => classe(g, false), 2000); }
     else if (m.t === 'pousou') classe('voando', false);
     else if (m.t === 'passeio') passeando = !!m.ligado;
@@ -589,10 +628,13 @@
     else if (m.t === 'pensando') { classe('pensando'); pet.querySelector('.pet-nuvem').hidden = false; }
     else if (m.t === 'resposta') {
       classe('pensando', false); pet.querySelector('.pet-nuvem').hidden = true;
-      if ($('conversa').hidden) abrirConversa();
       const pergunta = $('resposta').querySelector('.pergunta');
       $('resposta').innerHTML = (pergunta ? pergunta.outerHTML : '') + formatar(m.texto);
-      if (m.abrir) falar('Preciso de você no app.', 0, [['abrir', 'Abrir no app']]);
+      const mostrar = () => { if (m.abrir) falar('Preciso de você no app.', 0, [['abrir', 'Abrir no app']]); };
+      // A pessoa fechou a conversa antes da resposta: ele avisa e espera o clique. Já foi embora
+      // (quieto): a resposta fica guardada na conversa.
+      if (!$('conversa').hidden) mostrar();
+      else if (!m.quieto && !espera) avisar(m.abrir ? 'Preciso de você no app.' : 'Tenho a resposta da sua pergunta', () => { A.enviar({ t: 'avisoFechado' }); abrirConversa(); mostrar(); });
       classe('feliz'); setTimeout(() => classe('feliz', false), 900);
     } else if (m.t === 'imagem') {
       calar();
