@@ -4,6 +4,13 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.1 (2026-12-14)
+
+## Clicking an agent opens its terminal
+
+- The collapsed "selected agent" block at the bottom of the Demands column is gone: Demands now reach the bottom of the column.
+- Clicking an agent card on the left (or picking it in Ctrl+K) opens that agent's terminal in the Terminal tab. The Terminals tab still shows every agent's screen live.
+
 ## 0.29.0 (2026-12-14)
 
 ## Meeting mode asks before it transcribes
