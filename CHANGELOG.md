@@ -4,6 +4,18 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.0 (2026-12-14)
+
+## Meeting mode asks before it transcribes
+
+- When a recording ends, the pet asks **when to build the note**: *Now*, *When free* (no recording and no call) or *Later*. Transcribing slows the computer for a few minutes, so it no longer starts by itself. Settings › "When the recording becomes a note" keeps the old behavior if you prefer it.
+- Recording another meeting **pauses** the note being built; it continues from where it stopped when you finish.
+- "Record meeting" always opens the start screen, even while a note is being built, and shows its progress below.
+- Left a call with "Not now" and joined another one in the same browser? The pet asks again.
+- If the system's window to choose the screen went behind another window, the panel tells you where it is (Alt+Tab). "Choose the screen" brings the screenshots back.
+- No more title field: the summary names the note.
+- **The orchestrator reads every ready note**: summary, transcript and screenshots, and tells you what is pending for you. Turn it off in Settings › "The orchestrator reads the note".
+
 ## 0.28.0 (2026-12-07)
 
 ## The desktop pet announces and waits for you
