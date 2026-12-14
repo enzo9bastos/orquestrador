@@ -116,14 +116,16 @@ test('colunas recolhíveis', async (t) => {
     await pousou(app, true, true);
   });
 
-  await t.test('clicar numa frente com as demandas recolhidas abre a coluna: o detalhe mora lá', async () => {
+  // Pedido de 2026-12-14: sem o bloco "Frente", clicar no agente não abre mais a coluna
+  // das demandas; abre o terminal dele.
+  await t.test('clicar num agente abre o terminal dele, e não a coluna das demandas', async () => {
     await aba(app, 'aba-workflows');
     await pousou(app, false, false);
     await app.avaliar("document.getElementById('alternar-agentes').click()");
     await pousou(app, true, false);
     await app.avaliar("document.querySelector('.cartao-agente').click()");
-    await pousou(app, true, true);
-    assert.strictEqual(await app.visivel('#bloco-detalhe'), 'ok');
+    await app.esperar("document.getElementById('aba-terminal').classList.contains('ativa')", 4000);
+    assert.ok(await app.avaliar("!document.getElementById('bloco-detalhe')"));
   });
 
   await t.test('os dois botões e os chips do topo continuam inteiros em 1000 px, e recolher dá espaço ao centro', async () => {

@@ -95,12 +95,10 @@ test('topicos', async (t) => {
     assert.match(await app.avaliar(`document.querySelector('[data-topico="${id}"] [data-concluir-topico]').textContent`), /Faltam 1/);
   });
 
-  await t.test('detalhe do agente continua alcançável, com Abrir terminal', async () => {
-    await app.avaliar("document.querySelector('.cartao-agente').click()");
-    assert.ok(await app.avaliar("document.getElementById('bloco-detalhe').open"));
-    assert.match(await app.avaliar("document.getElementById('detalhe').innerText"), /Terminei a parte 1/);
-    assert.ok(await app.avaliar("!!document.querySelector('#detalhe [data-abrir=\"proj-a\"]')"));
-    assert.strictEqual(await app.avaliar("document.getElementById('titulo-detalhe').textContent"), 'Agente 2');
+  await t.test('as Demandas vão até o fim da coluna: o bloco "Frente" saiu', async () => {
+    assert.ok(await app.avaliar("!document.getElementById('bloco-detalhe')"));
+    assert.strictEqual(await app.avaliar("document.getElementById('coluna-demandas').lastElementChild.className"), 'bloco bloco-topicos');
+    assert.ok(await app.avaliar("(() => { const c = document.getElementById('coluna-demandas').getBoundingClientRect(); const b = document.querySelector('.bloco-topicos').getBoundingClientRect(); return c.bottom - b.bottom < 2; })()"));
   });
 
   // Pedido de 2026-10-30: o orquestrador sugere; o usuário aprova ou recusa.

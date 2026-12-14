@@ -28,9 +28,8 @@ for (const idioma of ['pt-BR', 'en']) {
     t.after(() => app.fechar());
     await app.avaliar(`window.__estadoFalso = ${JSON.stringify({ lidoEm: agora, semTerminal: 0, frentes: [frente], fila: [] })}`);
     await app.esperar("document.querySelectorAll('.cartao-agente').length === 1", 6000);
+    // Clicar no agente abre o terminal dele (o bloco "Frente" com o botão saiu em 2026-12-14).
     await app.avaliar("document.querySelector('.cartao-agente').click()");
-    await app.esperar("!!document.querySelector('#detalhe [data-abrir=\"proj-a\"]')");
-    await app.avaliar("document.querySelector('#detalhe [data-abrir=\"proj-a\"]').click()");
 
     await t.test('o aviso aparece com o motivo, e não fica painel vazio', async () => {
       await app.esperar("!!document.getElementById('aviso-terminal') && !document.getElementById('aviso-terminal').hidden", 8000);

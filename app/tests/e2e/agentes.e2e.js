@@ -41,12 +41,14 @@ test('agentes', async (t) => {
     assert.ok(await app.avaliar("!!document.querySelector('#fila [data-resp=\"permitir\"]') && !!document.querySelector('#fila [data-resp=\"negar\"]')"));
   });
 
-  await t.test('detalhe da frente: última resposta e atividade (a aba Linha do tempo saiu)', async () => {
+  // Pedido de 2026-12-14: o bloco "Frente selecionada" embaixo das Demandas saiu;
+  // clicar no agente abre o terminal dele (o que o bloco tinha de útil).
+  await t.test('clicar no agente abre o terminal dele; não há bloco "Frente" embaixo das Demandas', async () => {
+    assert.ok(await app.avaliar("!document.getElementById('bloco-detalhe') && !document.getElementById('detalhe')"));
     await app.avaliar("document.querySelector('.cartao-agente').click()");
-    const d = await app.avaliar("document.getElementById('detalhe').innerText");
-    assert.match(d, /Terminei a parte 1/);
-    assert.match(d, /layout\.json|Edit/);
+    await app.esperar("document.getElementById('aba-terminal').classList.contains('ativa')", 4000);
     assert.ok(await app.avaliar("!document.querySelector('[data-aba=aba-tempo]')"));
+    await app.avaliar("document.querySelector('[data-aba=aba-orquestrador]').click()");
   });
 
   await t.test('status publicado pelo agente aparece no cartão, com progresso', async () => {

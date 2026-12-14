@@ -12,7 +12,6 @@ const ROTULO = {
   desconhecido: 'Sem sinal',
 };
 
-let selecionada = null;
 let ultimo = null;
 const espelhos = new Map();
 
@@ -28,33 +27,6 @@ function haQuanto(ms) {
   if (s < 3600) return `${Math.round(s / 60)} min`;
   if (s < 86400) return `${Math.round(s / 3600)} h`;
   return `${Math.round(s / 86400)} d`;
-}
-
-function hora(ms) {
-  return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function descreverEvento(e) {
-  switch (e.evento) {
-    case 'SessionStart': return `Conversa aberta${e.source && e.source !== 'startup' ? ` (${e.source})` : ''}`;
-    case 'UserPromptSubmit': return `Recebeu: ${(e.prompt || '').split('\n')[0]}`;
-    case 'PostToolUse': {
-      let det = '';
-      try {
-        const t = JSON.parse(e.resumo);
-        det = t.description || t.command || t.file_path || t.pattern || '';
-      } catch { det = e.resumo || ''; }
-      return `${e.tool_name}: ${det}`;
-    }
-    case 'PermissionRequest': return `Pediu permissão para ${e.tool_name}`;
-    case 'Notification':
-      if (e.notification_type === 'permission_prompt') return 'Avisou que precisa de permissão';
-      if (e.notification_type === 'idle_prompt') return 'Avisou que está esperando você';
-      return e.message || 'Notificação';
-    case 'Stop': return `Respondeu: ${(e.last_assistant_message || '').split('\n')[0]}`;
-    case 'SessionEnd': return 'Conversa encerrada';
-    default: return e.evento;
-  }
 }
 
 // --- terminais de reserva (até 4, em grade) ---------------------------------
@@ -303,7 +275,7 @@ function desenharFrentes(r) {
     // Um cartão por agente: "Agente N" em cima, o que ele está fazendo embaixo.
     const numero = (f) => Number((f.rotulo.match(/^Agente (\d+)/) || [])[1] || 999);
     trocarHtml(caixa, [...visiveis].sort((a, b) => numero(a) - numero(b)).map((f) => `
-      <button type="button" class="cartao-agente" data-chave="${esc(f.chave)}" aria-pressed="${f.chave === selecionada}"
+      <button type="button" class="cartao-agente" data-chave="${esc(f.chave)}" data-sessao="${esc(f.sessaoTmux)}"
           title="${esc(ROTULO[f.estado])}${f.fonte === 'tela' ? ' (lido pela tela)' : ''}">
         <span class="linha-agente">
           <span class="ponto ${f.estado}" aria-hidden="true"></span>
@@ -348,35 +320,6 @@ function desenharFila(r) {
       <span class="nota">Quem avalia e roda é o orquestrador: diga a ele "olha o pedido ${esc(p.id)}".</span>
     </li>`;
   }).join(''));
-}
-
-// O detalhe do agente fica recolhido embaixo dos tópicos; clicar num agente
-// (ou escolhê-lo no Ctrl+K) abre.
-// O detalhe mora na coluna da direita: quem escolhe uma frente quer vê-lo, então a coluna abre (colunas-tela.js).
-function abrirDetalhe() { $('bloco-detalhe').open = true; window.dispatchEvent(new CustomEvent('orq:detalhe')); }
-
-function desenharDetalhe(r) {
-  const i = r.frentes.findIndex((x) => x.chave === selecionada);
-  const f = r.frentes[i];
-  if (!f) {
-    $('titulo-detalhe').textContent = 'Frente';
-    trocarHtml($('detalhe'), VAZIO('i-lista', 'Nenhuma frente selecionada', 'Clique numa frente à esquerda.'));
-    return;
-  }
-  $('titulo-detalhe').textContent = nomeDaFrente(f, i);
-  const eventos = [...f.linhaDoTempo].reverse();
-  trocarHtml($('detalhe'), `
-    <div class="detalhe-meta">
-      <span class="estado ${f.estado}">${ROTULO[f.estado]}</span>
-      ${f.modelo ? `<span class="modelo">${esc(f.modelo)}</span>` : ''}
-      ${f.fonte === 'tela' ? '<span class="modelo">lido pela tela</span>' : ''}
-      <button type="button" class="botao secundario" data-abrir="${esc(f.sessaoTmux)}"><svg class="ico"><use href="#i-abrir"/></svg>Abrir terminal</button>
-    </div>
-    <div class="rotulo-pequeno">Última resposta</div>
-    ${f.ultimaResposta
-      ? `<div class="resposta">${esc(f.ultimaResposta)}</div>`
-      : `<p class="nota">${f.fonte === 'tela' ? 'Esta frente ainda não tem o hook de sinais: o estado vem da tela e a resposta inteira não fica disponível.' : 'Sem resposta registrada ainda.'}</p>`}
-    ${eventos.length ? `<div class="rotulo-pequeno">Atividade</div><ul class="tempo">${eventos.slice(0, 25).map((e) => `<li><span class="hora">${hora(e.ts)}</span><span class="o-que" title="${esc(descreverEvento(e))}">${esc(descreverEvento(e))}</span></li>`).join('')}</ul>` : ''}`);
 }
 
 // Cores do terminal (sequências SGR do `tmux capture-pane -e`) para HTML.
@@ -474,12 +417,9 @@ async function atualizarUmaVez() {
     // Testes de tela podem pôr um estado falso (agentes, fila) no lugar do real.
     const r = (window.orq.teste && window.__estadoFalso) || await window.orq.estado();
     ultimo = r;
-    if (selecionada && !r.frentes.some((f) => f.chave === selecionada)) selecionada = null;
-    if (!selecionada && r.frentes.length) selecionada = r.frentes[0].chave;
     desenharTopo(r);
     desenharFrentes(r);
     desenharFila(r);
-    desenharDetalhe(r);
     window.dispatchEvent(new CustomEvent('orq:estado', { detail: r }));
     await atualizarEspelhos(r);
   } catch (err) {
@@ -492,9 +432,8 @@ document.addEventListener('click', async (ev) => {
   const alvo = ev.target.closest('button');
   if (!alvo) return;
   if (alvo.dataset.chave) {
-    selecionada = alvo.dataset.chave;
-    abrirDetalhe();
-    if (ultimo) { desenharFrentes(ultimo); desenharDetalhe(ultimo); }
+    // O cartão do agente abre o terminal dele aqui dentro, na aba Terminal.
+    if (alvo.dataset.sessao) abrirTerminalDoAgente(alvo.dataset.sessao);
   } else if (alvo.dataset.resp) {
     alvo.disabled = true;
     const ok = await window.orq.responder(alvo.dataset.emp, alvo.dataset.proj, alvo.dataset.id, alvo.dataset.resp);
@@ -520,7 +459,7 @@ $('filtro').addEventListener('input', () => ultimo && desenharFrentes(ultimo));
 window.orqPaleta?.registrar(() => (ultimo ? ultimo.frentes : []).map((f, i) => ({
   grupo: 'Agentes', titulo: nomeDaFrente(f, i), sub: `${ROTULO[f.estado]}${f.tarefa ? ' · ' + f.tarefa : ''}`,
   atencao: f.estado === 'permissao' || f.estado === 'esperando',
-  faz: () => { selecionada = f.chave; abrirDetalhe(); desenharFrentes(ultimo); desenharDetalhe(ultimo); },
+  faz: () => abrirTerminalDoAgente(f.sessaoTmux),
 })));
 
 atualizar();

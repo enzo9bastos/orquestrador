@@ -107,7 +107,7 @@
   window.addEventListener('orq:demandas', contar);
   new MutationObserver(contar).observe($('conversas'), { childList: true, subtree: true });
 
-  // Botões, chips do topo e escolha de uma frente (o detalhe mora na direita).
+  // Botões e chips do topo.
   document.addEventListener('click', (ev) => {
     const alternar = ev.target.closest('.alternar-coluna');
     if (alternar) {
@@ -120,7 +120,6 @@
     const aba2 = ev.target.closest('[data-aba]');
     if (aba2 && aba2.classList.contains('sub-aba')) entrarNaAba(aba2.dataset.aba);
   });
-  window.addEventListener('orq:detalhe', () => definir('demandas', true));
 
   // Atalhos: pelo código da tecla (igual em qualquer teclado). Enquanto a
   // engrenagem captura uma combinação nova, eles ficam quietos.
