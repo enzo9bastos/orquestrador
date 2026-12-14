@@ -10,14 +10,15 @@ body { position: relative; font: 13px var(--sans); color: var(--fg); }
 .aj-bolha { position: absolute; right: 12px; bottom: 84px; max-width: 250px; padding: 8px 11px; border-radius: 12px; background: var(--bg-elevado); border: 1px solid var(--borda-forte); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); font-size: 12.5px; line-height: 1.4; display: grid; gap: 8px; }
 .aj-bolha[hidden] { display: none; }
 .aj-bolha::after { content: ''; position: absolute; top: 100%; right: 54px; border: 6px solid transparent; border-top-color: var(--borda-forte); }
-.aj-bolha-acoes { display: flex; gap: 6px; }
+/* Botão do balão em uma linha só (a altura é fixa); sem lugar, o botão desce para a linha de baixo. */
+.aj-bolha-acoes { display: flex; flex-wrap: wrap; gap: 6px 4px; }
 /* Mensagem esperando o clique: o aviso fica um pouco mais alto, para o pulo não bater nele. */
 .aj-bolha.aviso { bottom: 100px; gap: 2px; font-weight: 600; }
 .aj-bolha.aviso #bolha-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .aj-bolha-dica { font-size: 11.5px; font-weight: 400; color: var(--claude); }
 .aj-bolha-dica[hidden] { display: none; }
 .aj-bolha-acoes:empty { display: none; }
-.aj-bolha-acoes .botao, .aj-bolha-acoes .botao-texto { margin: 0; height: 26px; }
+.aj-bolha-acoes .botao, .aj-bolha-acoes .botao-texto { margin: 0; height: 26px; padding: 0 9px; white-space: nowrap; }
 .aj-menu { position: absolute; right: 8px; bottom: 82px; max-width: calc(100% - 16px); box-sizing: border-box; margin: 0; padding: 4px; list-style: none; background: var(--bg-elevado); border: 1px solid var(--borda-forte); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font-size: 12.5px; }
 .aj-menu[hidden] { display: none; }
 .aj-menu li { padding: 6px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; color: var(--fg-2); }
@@ -227,6 +228,13 @@ body { position: relative; font: 13px var(--sans); color: var(--fg); }
 /* Aprovação trazida pelo bichinho: o recado em texto corrido (não código) e o motivo de esperar. */
 .aj-recado { font: 12.5px var(--sans); max-height: 180px; }
 .aj-motivo { margin: 4px 0 6px; font-size: 11.5px; color: var(--fg-3); }
+/* Painel da reunião: escolhendo a tela; notas em andamento e gravações esperando (pedido de 14/12). */
+.rn-escolhendo { color: color-mix(in srgb, #d29922 80%, var(--fg)); }
+.rn-andamento, .rn-esperando .nota { margin: 4px 0; }
+.rn-espera-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rn-espera-item .botao-texto, .aj-motivo .botao-texto { padding: 0 6px; height: 22px; }
+/* O botão nunca quebra em duas linhas (a altura é fixa e o texto saía para fora): o texto ao lado é que encolhe. */
+.rn-espera-item .botao-texto { flex: none; white-space: nowrap; }
 
 /* Anexos do recado que espera aprovação: miniaturas pequenas; o clique amplia dentro do balão */
 .aj-rc-anexos { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
@@ -245,9 +253,6 @@ body { position: relative; font: 13px var(--sans); color: var(--fg); }
 .aj-rec i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: aj-rec-pisca 1.2s steps(2, start) infinite; }
 @keyframes aj-rec-pisca { to { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .aj-rec i { animation: none; } }
-.aj-reuniao .rn-campo { display: grid; gap: 4px; font-size: 12px; color: var(--fg-3); margin: 0 0 8px; }
-.aj-reuniao .rn-campo input { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--borda-forte); background: var(--bg-afundado); color: var(--fg); font: inherit; font-size: 13px; }
-.aj-reuniao .rn-campo input:focus { outline: none; border-color: var(--claude); }
 .aj-reuniao .rn-aviso { font-weight: 600; color: var(--fg-2); }
 .aj-reuniao .rn-contas { display: flex; gap: 14px; font-size: 13px; color: var(--fg-2); margin: 6px 0; }
 .aj-reuniao .rn-aparelhos { line-height: 1.5; }

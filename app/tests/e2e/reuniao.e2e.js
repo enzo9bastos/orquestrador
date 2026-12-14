@@ -16,7 +16,7 @@ const textoBarra = `${BARRA}.innerText.replace(/\\s+/g, ' ').trim()`;
 for (const idioma of ['pt-BR', 'en']) {
   test(`modo reunião no app (${idioma})`, async (t) => {
     const app = await abrirApp({
-      config: { idioma, mostrarBichinho: false, reunioesPasta: '~/Reuniões', reuniaoResumo: 'claude', reuniaoPrints: true },
+      config: { idioma, mostrarBichinho: false, reunioesPasta: '~/Reuniões', reuniaoResumo: 'claude', reuniaoPrints: true, reuniaoMontar: 'agora' },
       env: { ORQ_REUNIAO_ENTRADA: 'teste', ORQ_VOZ_PYTHON: process.execPath, ORQ_VOZ_SCRIPT: FALSO, ORQ_REUNIAO_CLAUDE: CLAUDE },
     });
     t.after(() => app.fechar());
@@ -112,7 +112,7 @@ for (const modo of ['perguntar', 'gravar']) {
     const lista = path.join(pastaTemporaria('orq-pw-'), 'microfone.json');
     fs.writeFileSync(lista, '[]');
     const app = await abrirApp({
-      config: { mostrarBichinho: false, reunioesPasta: '~/Reuniões', reuniaoResumo: 'claude', reuniaoPrints: true, reuniaoDetectar: modo },
+      config: { mostrarBichinho: false, reunioesPasta: '~/Reuniões', reuniaoResumo: 'claude', reuniaoPrints: true, reuniaoDetectar: modo, reuniaoMontar: 'agora' },
       env: { ORQ_REUNIAO_ENTRADA: 'teste', ORQ_VOZ_PYTHON: process.execPath, ORQ_VOZ_SCRIPT: FALSO, ORQ_REUNIAO_CLAUDE: CLAUDE, ORQ_PW_DUMP: path.join(__dirname, '..', 'unit', 'pw-dump-falso.js'), PW_FALSO_ARQ: lista },
     });
     t.after(() => app.fechar());

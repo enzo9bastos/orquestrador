@@ -44,5 +44,29 @@ test('barra da reunião: gravando esta e montando a anterior, as duas coisas à 
     assert.strictEqual(b.texto, 'Transcrevendo a reunião… 70% · 1 na fila');
   });
 
+  // Pedido de 14/12: transcrever junto com a gravação travava a tela; a anterior fica pausada.
+  await t.test('gravando com a anterior pausada: diz que está pausada e em quanto', async () => {
+    await app.avaliar(`window.orqReuniao.desenharCom(${JSON.stringify({ ...gravando, notasPausadas: true, processando: [{ pasta: '/x/a', fase: 'transcrevendo', pct: 22 }] })})`);
+    assert.match((await barra()).texto, /^Gravando 05:5\d .*A anterior está pausada em 22% até você terminar$/);
+  });
+
+  await t.test('esperando a escolha da tela: a dica; prints desligados sem querer: "Escolher a tela"; nas Configurações, sem botão', async () => {
+    await app.avaliar(`window.orqReuniao.desenharCom(${JSON.stringify({ ...gravando, escolhendoTela: true, processando: [] })})`);
+    assert.match((await barra()).texto, /Terminar Escolha a tela dos prints na janela do sistema$/);
+    await app.avaliar(`window.orqReuniao.desenharCom(${JSON.stringify({ ...gravando, printsLigados: false, motivoPrints: 'a janela do sistema para escolher a tela não foi respondida', processando: [] })})`);
+    assert.deepStrictEqual((await barra()).botoes, ['print', 'marcar', 'terminar', 'trocar-tela']);
+    await app.avaliar(`window.orqReuniao.desenharCom(${JSON.stringify({ ...gravando, printsLigados: false, motivoPrints: 'desligados nas Configurações', processando: [] })})`);
+    assert.deepStrictEqual((await barra()).botoes, ['print', 'marcar', 'terminar']);
+  });
+
+  await t.test('gravação esperando para virar nota: pergunta quando; esperando "livre" ou "depois", só "Montar agora"', async () => {
+    await app.avaliar(`window.orqReuniao.desenharCom(${JSON.stringify({ gravando: false, processando: [], aguardando: [{ pasta: '/x/2026-12-14-10h09-reuniao', montar: 'perguntar' }] })})`);
+    let b = await barra();
+    assert.deepStrictEqual([b.texto, b.classe, b.botoes], ['Reunião das 10:09 gravada. Quando monto a nota? Montar agora Quando eu estiver livre Depois', 'reuniao-barra aguardando', ['montar-agora', 'montar-livre', 'montar-depois']]);
+    await app.avaliar(`window.orqReuniao.desenharCom(${JSON.stringify({ gravando: false, processando: [], aguardando: [{ pasta: '/x/2026-12-14-10h09-reuniao', montar: 'livre' }, { pasta: '/x/2026-12-14-11h00-reuniao', montar: 'depois' }] })})`);
+    b = await barra();
+    assert.deepStrictEqual([b.texto, b.botoes], ['Reunião das 10:09 gravada: vira nota quando você estiver livre · 1 mais Montar agora', ['montar-agora']]);
+  });
+
   await t.test('sem erros na tela', () => assert.deepStrictEqual(app.erros, []));
 });

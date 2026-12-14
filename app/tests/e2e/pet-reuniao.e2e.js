@@ -27,15 +27,16 @@ test('bichinho: modo reunião', { skip: !process.env.DISPLAY && 'sem tela (DISPL
   await espera((m) => m.t === 'visivel' && m.visivel);
   await js("document.getElementById('fechar').click(); 1");
 
-  await t.test('menu › Gravar reunião: título opcional, o lembrete de avisar as pessoas e "Começar a gravar"', async () => {
+  await t.test('menu › Gravar reunião: sem campo de título (o resumo dá o nome), o lembrete de avisar as pessoas e "Começar a gravar"', async () => {
     await js("document.querySelector('[data-m=reuniao]').click(); 1");
     assert.strictEqual(await js("!document.getElementById('reuniao').hidden"), true);
     const c = await texto('reuniao');
-    assert.match(c, /^Gravar reunião ✕ Título \(opcional\) Avise as pessoas da reunião que ela está sendo gravada\./);
+    assert.match(c, /^Gravar reunião ✕ Avise as pessoas da reunião que ela está sendo gravada\./);
+    assert.strictEqual(await js("document.querySelectorAll('#reuniao input[type=text]').length"), 0, 'nenhum campo para dar nome');
     assert.match(c, /Cancelar Começar a gravar$/);
-    await js("document.getElementById('rn-nome').value = 'Alinhamento'; document.querySelector('[data-rn=comecar]').click(); 1");
+    await js("document.querySelector('[data-rn=comecar]').click(); 1");
     const r = await pedido('comecar');
-    assert.strictEqual(r.titulo, 'Alinhamento');
+    assert.strictEqual(r.titulo, '');
   });
 
   await t.test('erro ao começar volta para o painel com o motivo', async () => {
@@ -66,6 +67,29 @@ test('bichinho: modo reunião', { skip: !process.env.DISPLAY && 'sem tela (DISPL
     assert.match(await texto('reuniao'), /📷 1 ★ 1/);
   });
 
+  // Caso de 14/12: a janela do sistema para escolher a tela foi para trás de outra; o painel não dizia
+  // nada, e com os prints desligados sem querer não havia como escolher de novo.
+  await t.test('esperando a escolha da tela: a dica de onde ela está; prints desligados sem querer: "Escolher a tela"', async () => {
+    const ate = async (re) => { for (let i = 0; i < 30 && !re.test(await texto('reuniao')); i++) await new Promise((x) => setTimeout(x, 100)); };
+    manda({ t: 'reuniao', estado: estado({ prints: 1, marcas: 1, escolhendoTela: true, evento: 'escolhendo-tela' }) });
+    await ate(/Esperando você escolher/);
+    assert.match(await texto('reuniao'), /Esperando você escolher a tela na janela do sistema\. Não está vendo\? Ela pode ter ficado atrás de outra janela: aperte Alt\+Tab ou a tecla Super\./);
+    assert.strictEqual(await js("document.querySelector('[data-rn=print]').disabled"), true, 'sem tela, sem print');
+    assert.strictEqual(await js("document.getElementById('pensa-print').hidden"), true);
+    manda({ t: 'reuniao', estado: estado({ prints: 1, marcas: 1, printsLigados: false, motivoPrints: 'a janela do sistema para escolher a tela não foi respondida', evento: 'prints-off' }) });
+    await ate(/Escolher a tela/);
+    assert.match(await texto('reuniao'), /Prints desligados nesta reunião\. Escolher a tela/);
+    await js("document.querySelector('#rn-corpo [data-rn=\"trocar-tela\"]').click(); 1");
+    await pedido('trocarTela');
+    // Desligados nas Configurações: aí é escolha da pessoa, sem o botão.
+    manda({ t: 'reuniao', estado: estado({ prints: 1, marcas: 1, printsLigados: false, motivoPrints: 'desligados nas Configurações', evento: 'marca' }) });
+    await new Promise((x) => setTimeout(x, 300));
+    assert.doesNotMatch(await texto('reuniao'), /Escolher a tela/);
+    manda({ t: 'reuniao', estado: estado({ prints: 1, marcas: 1, evento: 'prints-on' }) });
+    await new Promise((x) => setTimeout(x, 300));
+    assert.strictEqual(await js("document.querySelector('[data-rn=print]').disabled"), false);
+  });
+
   await t.test('fechado o painel, um clique no bichinho gravando abre o painel de novo', async () => {
     await js("document.getElementById('rn-fechar').click(); 1");
     assert.strictEqual(await js("document.getElementById('reuniao').hidden"), true);
@@ -75,7 +99,7 @@ test('bichinho: modo reunião', { skip: !process.env.DISPLAY && 'sem tela (DISPL
 
   await t.test('Terminar pede confirmação; só "Terminar" de novo pede ao app', async () => {
     await js("document.querySelector('[data-rn=terminar]').click(); 1");
-    assert.match(await texto('reuniao'), /Terminar a reunião\? A gravação para e a nota começa a ser montada\. Continuar gravando Terminar/);
+    assert.match(await texto('reuniao'), /Terminar a reunião\? A gravação para\. Continuar gravando Terminar/);
     await js("document.querySelector('[data-rn=continuar]').click(); 1");
     assert.ok(!recebidas.some((m) => m.t === 'reuniao' && m.acao === 'terminar'));
     await js("document.querySelector('[data-rn=terminar]').click(); document.querySelector('[data-rn=\"terminar-sim\"]').click(); 1");
@@ -93,6 +117,62 @@ test('bichinho: modo reunião', { skip: !process.env.DISPLAY && 'sem tela (DISPL
     await js("document.querySelector('[data-rn=nota]').click(); 1");
     const r = await pedido('abrir');
     assert.strictEqual(r.caminho, '/r/2026-11-23-09h30-nf/reuniao.md');
+  });
+
+  // Caso de 14/12: com uma nota sendo montada, o menu abria o "Montando a nota" e não deixava gravar
+  // a reunião seguinte.
+  await t.test('menu › Gravar reunião com uma nota sendo montada: abre o começo, com o andamento e as que esperam embaixo', async () => {
+    await js("document.getElementById('rn-fechar').click(); 1");
+    manda({ t: 'reuniao', estado: { gravando: false, processando: [{ pasta: '/r/2026-12-14-10h07-reuniao', fase: 'transcrevendo', pct: 22 }], aguardando: [{ pasta: '/r/2026-12-14-10h30-reuniao', montar: 'livre', inicio: 1000, fim: 1000 + 52 * 60000 }] } });
+    await new Promise((x) => setTimeout(x, 300));
+    await js("document.querySelector('[data-m=reuniao]').click(); 1");
+    const c = await texto('reuniao');
+    assert.match(c, /^Gravar reunião ✕ Avise as pessoas/);
+    assert.match(c, /Nota em andamento · reunião das 10:07: Transcrevendo… 22%/);
+    assert.match(c, /Gravações esperando para virar nota reunião das 10:30 \(52 min\) · quando você estiver livre Montar agora/);
+    assert.match(c, /Cancelar Começar a gravar$/);
+    // Print do Enzo de 14/12: o "Montar agora" quebrava em duas linhas e o texto saía do botão.
+    assert.deepStrictEqual(await js("(() => { const b = document.querySelector('#rn-corpo [data-rn=\"montar-agora\"]'); return [b.scrollHeight <= b.clientHeight, b.scrollWidth <= b.clientWidth]; })()"), [true, true], 'o botão numa linha só, sem texto para fora');
+    await js("document.querySelector('#rn-corpo [data-rn=\"montar-agora\"]').click(); 1");
+    const r = await espera((m) => m.t === 'reuniao' && m.acao === 'montar');
+    assert.deepStrictEqual([r.pasta, r.quando], ['/r/2026-12-14-10h30-reuniao', 'agora']);
+  });
+
+  await t.test('"Montando a nota" tem "Gravar outra reunião", que volta ao começo', async () => {
+    manda({ t: 'reuniao', estado: { gravando: false, processando: [{ pasta: '/r/2026-12-14-10h07-reuniao', fase: 'transcrevendo', pct: 30 }], aguardando: [], evento: 'parou' } });
+    for (let i = 0; i < 30 && !/Montando a nota/.test(await texto('reuniao')); i++) await new Promise((x) => setTimeout(x, 100));
+    assert.match(await texto('reuniao'), /^Montando a nota reunião das 10:07 ✕ Transcrevendo… 30% Fechar 🎙 Gravar outra reunião$/);
+    await js("document.querySelector('[data-rn=\"gravar-outra\"]').click(); 1");
+    assert.match(await texto('reuniao'), /^Gravar reunião ✕/);
+  });
+
+  // Pedido de 14/12: "preciso que ele pergunte se pode transcrever, quando pode transcrever".
+  await t.test('ao terminar, com o painel aberto: pergunta quando montar a nota, nele', async () => {
+    const ag = [{ pasta: '/r/2026-12-14-10h09-reuniao', montar: 'perguntar', inicio: 1000, fim: 1000 + 52 * 60000 }];
+    manda({ t: 'reuniao', estado: { gravando: false, processando: [], aguardando: ag, evento: 'parou', pasta: ag[0].pasta, montar: 'perguntar' } });
+    for (let i = 0; i < 30 && !/Quando monto/.test(await texto('reuniao')); i++) await new Promise((x) => setTimeout(x, 100));
+    assert.strictEqual(await texto('reuniao'), 'Gravação guardada reunião das 10:09 · 52 min ✕ Quando monto a nota? Transcrever deixa o computador mais lento por alguns minutos. Depois Quando eu estiver livre Agora');
+    await js("document.querySelector('[data-rn=\"montar-agora\"]').click(); 1");
+    const r = await espera((m) => m.t === 'reuniao' && m.acao === 'montar' && m.pasta === ag[0].pasta);
+    assert.strictEqual(r.quando, 'agora');
+    assert.match(await texto('reuniao'), /^Montando a nota/);
+  });
+
+  await t.test('ao terminar, com o painel fechado: o balão pergunta (Agora, Quando livre, Depois), os três numa linha', async () => {
+    await js("document.getElementById('rn-fechar').click(); 1");
+    const ag = [{ pasta: '/r/2026-12-14-11h20-reuniao', montar: 'perguntar', inicio: 1000, fim: 1000 + 30 * 60000 }];
+    manda({ t: 'reuniao', estado: { gravando: false, processando: [], aguardando: ag, evento: 'parou', pasta: ag[0].pasta, montar: 'perguntar' } });
+    for (let i = 0; i < 30 && await js("document.getElementById('bolha').hidden"); i++) await new Promise((x) => setTimeout(x, 100));
+    assert.strictEqual(await texto('bolha'), 'Gravação guardada (30 min). Quando monto a nota? Agora Quando livre Depois');
+    // Print do Enzo de 14/12: "Quando eu estiver livre" quebrava dentro do botão e saía dele.
+    const caixas = await js("[...document.querySelectorAll('#bolha-acoes button')].map((b) => [b.offsetTop, b.scrollHeight <= b.clientHeight, b.scrollWidth <= b.clientWidth])");
+    assert.deepStrictEqual(caixas.map((x) => x.slice(1)), [[true, true], [true, true], [true, true]], JSON.stringify(caixas));
+    assert.strictEqual(new Set(caixas.map((x) => x[0])).size, 1, `numa linha só: ${JSON.stringify(caixas)}`);
+    assert.strictEqual(await js("document.querySelector('#bolha [data-acao=\"rn-montar-livre\"]').title"), 'Quando eu estiver livre (sem gravação nem ligação)');
+    await js("document.querySelector('#bolha [data-acao=\"rn-montar-livre\"]').click(); 1");
+    const r = await espera((m) => m.t === 'reuniao' && m.acao === 'montar' && m.pasta === ag[0].pasta);
+    assert.strictEqual(r.quando, 'livre');
+    assert.match(await texto('bolha'), /Vou montar quando você estiver livre\./);
   });
 });
 

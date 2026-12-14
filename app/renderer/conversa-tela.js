@@ -167,6 +167,16 @@
       caixa.append(el);
       return;
     }
+    // Nota de reunião pronta que o app mandou o orquestrador ler: por trás também.
+    const rn = /^<orq-reuniao assunto="([^"]*)" pasta="[^"]*">\n?([\s\S]*?)\n?<\/orq-reuniao>\s*$/.exec(String(texto).trim());
+    if (rn) {
+      grupo = null;
+      const el = document.createElement('details');
+      el.className = 'msg-bastidor msg-bastidor-reuniao';
+      el.innerHTML = `<summary>🎙 Nota da reunião para o orquestrador ler: <span data-sem-traducao>${esc(rn[1])}</span></summary><div class="msg-bastidor-texto">${esc(rn[2])}</div>`;
+      caixa.append(el);
+      return;
+    }
     // Recado de um agente que o app entregou ao orquestrador: por trás também.
     const rc = /^<orq-recado id="[^"]*" de="([^"]*)" projeto="([^"]*)" tipo="([^"]*)">\n?([\s\S]*?)\n?<\/orq-recado>\s*$/.exec(String(texto).trim());
     if (rc) {

@@ -12,6 +12,13 @@
 //                             o: { modelo, idioma, aoProgresso(pct), sinal (AbortSignal) }
 //
 // Uma transcrição por vez (fila), num processo à parte com prioridade baixa.
+//
+//   pausar() / continuar()  → para a transcrição na hora (o processo fica parado, sem usar o
+//                             processador) e a retoma de onde estava; parada, a fila não anda.
+//                             Pedido de 14/12: gravar uma reunião com a anterior transcrevendo
+//                             deixava a tela travando.
+//   pausada()               → se está parada
+//   soltarAoSair()          → o app vai fechar: um processo parado não fica parado para sempre
 const { spawn, execFile, execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -103,8 +110,28 @@ async function acharMotorSemTravar({ escolhido = '', deNovo = false } = {}) {
 
 // --- a fila ---------------------------------------------------------------------
 let fila = Promise.resolve();
+let parada = false;
+let filhoAtual = null;
+let aoSoltar = [];
+const sinalizar = (p, sinal) => { try { p.kill(sinal); } catch { /* já saiu */ } };
+function pausar() {
+  parada = true;
+  if (filhoAtual) sinalizar(filhoAtual, 'SIGSTOP');
+}
+function continuar() {
+  parada = false;
+  if (filhoAtual) sinalizar(filhoAtual, 'SIGCONT');
+  const l = aoSoltar; aoSoltar = [];
+  for (const f of l) f();
+}
+const esperarSoltar = () => (parada ? new Promise((ok) => aoSoltar.push(ok)) : Promise.resolve());
+function soltarAoSair() {
+  if (!parada || !filhoAtual) return;
+  sinalizar(filhoAtual, 'SIGTERM');
+  sinalizar(filhoAtual, 'SIGCONT');
+}
 function transcrever(arquivo, o = {}) {
-  const vez = fila.then(() => rodar(arquivo, o));
+  const vez = fila.then(esperarSoltar).then(() => rodar(arquivo, o));
   fila = vez.catch(() => {});
   return vez;
 }
@@ -116,9 +143,12 @@ function rodar(arquivo, { modelo = 'large-v3-turbo', idioma = 'pt', baixar = fal
     if (sinal && sinal.aborted) { falhou(new Error('cancelado')); return; }
     const args = [process.env.ORQ_VOZ_SCRIPT || SCRIPT, arquivo, '--modelo', modelo, '--idioma', idioma, ...(baixar ? ['--baixar'] : [])];
     const p = spawn(motor.python, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PYTHONUNBUFFERED: '1' } });
+    filhoAtual = p;
+    if (parada) sinalizar(p, 'SIGSTOP');
     const trechos = [];
     let inicio = null, erro = null, resto = '', errSaida = '';
-    const aoCancelar = () => { try { p.kill('SIGTERM'); } catch { /* já saiu */ } };
+    // Parado (SIGSTOP), o processo só recebe o SIGTERM depois de andar de novo.
+    const aoCancelar = () => { sinalizar(p, 'SIGTERM'); sinalizar(p, 'SIGCONT'); };
     if (sinal) sinal.addEventListener('abort', aoCancelar, { once: true });
     p.stdout.on('data', (d) => {
       resto += d;
@@ -136,6 +166,7 @@ function rodar(arquivo, { modelo = 'large-v3-turbo', idioma = 'pt', baixar = fal
     p.stderr.on('data', (d) => { errSaida = (errSaida + d).slice(-2000); });
     p.on('error', (e) => falhou(new Error(`não consegui rodar o Python: ${e.message}`)));
     p.on('close', (codigo) => {
+      if (filhoAtual === p) filhoAtual = null;
       if (sinal) sinal.removeEventListener('abort', aoCancelar);
       if (sinal && sinal.aborted) { falhou(new Error('cancelado')); return; }
       if (codigo !== 0 || erro) { falhou(new Error(erro || `a transcrição parou (código ${codigo})${errSaida.trim() ? `: ${errSaida.trim().split('\n').pop()}` : ''}`)); return; }
@@ -144,4 +175,4 @@ function rodar(arquivo, { modelo = 'large-v3-turbo', idioma = 'pt', baixar = fal
   });
 }
 
-module.exports = { acharMotor, acharMotorSemTravar, maquina, modelos, recomendado, transcrever, MODELOS, _candidatos: candidatos };
+module.exports = { acharMotor, acharMotorSemTravar, maquina, modelos, recomendado, transcrever, pausar, continuar, pausada: () => parada, soltarAoSair, MODELOS, _candidatos: candidatos };

@@ -731,6 +731,22 @@
                 <option value="desligado">Não fazer nada</option>
               </select>
             </div>
+            <div class="config-linha">
+              <div><strong>Quando a gravação vira nota</strong><span>Transcrever deixa o computador mais lento por alguns minutos. Perguntando, o bichinho oferece: agora, quando você estiver livre (sem gravação nem ligação) ou depois, quando você pedir.</span></div>
+              <select class="campo-config" data-cfg="reuniaoMontar">
+                <option value="perguntar">Perguntar ao terminar</option>
+                <option value="agora">Montar logo</option>
+                <option value="livre">Montar quando eu estiver livre</option>
+              </select>
+            </div>
+            <div class="config-linha">
+              <div><strong>Pausar a nota enquanto grava</strong><span>Gravando outra reunião, a transcrição da anterior fica parada e continua depois, de onde parou.</span></div>
+              <label class="chave"><input type="checkbox" data-cfg="reuniaoPausar"><span></span></label>
+            </div>
+            <div class="config-linha">
+              <div><strong>O orquestrador lê a nota</strong><span>Quando a nota fica pronta, o app manda o orquestrador ler o resumo, a transcrição e os prints. Sem a rodada iniciada, espera ela abrir.</span></div>
+              <label class="chave"><input type="checkbox" data-cfg="reuniaoOrquestrador"><span></span></label>
+            </div>
             <div class="config-linha config-meet">
               <div><strong>Nomes no Google Meet</strong><span>Com a extensão do app no navegador, a nota diz quem falou, com o nome, em vez de “Outros”. Ela lê na página do Meet só os nomes e quem está falando (pela legenda do Meet, que ela liga e deixa invisível só na sua tela) e só enquanto o app grava; nada de áudio nem de texto.</span><span id="config-meet-estado" class="config-meet-estado">Olhando…</span><div id="config-meet-guia" class="config-meet-guia" hidden></div></div>
               <div class="config-meet-botoes"><button type="button" class="botao primario" id="config-meet-ligar">Ligar no navegador</button><button type="button" class="botao-texto" id="config-meet-pasta">Abrir a pasta da extensão</button></div>

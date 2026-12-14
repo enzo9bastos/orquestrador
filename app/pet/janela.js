@@ -49,7 +49,7 @@
     $('bolha-dica').textContent = dica;
     $('bolha-dica').hidden = !dica;
     $('bolha-texto').textContent = texto;
-    $('bolha-acoes').innerHTML = acoes.map((a, i) => `<button type="button" class="${i ? 'botao-texto' : 'botao primario'}" data-acao="${a[0]}">${esc(a[1])}</button>`).join('');
+    $('bolha-acoes').innerHTML = acoes.map((a, i) => `<button type="button" class="${i ? 'botao-texto' : 'botao primario'}" data-acao="${a[0]}"${a[2] ? ` title="${esc(a[2])}"` : ''}>${esc(a[1])}</button>`).join('');
     $('bolha').hidden = false;
   }
   function falar(texto, ms = 2200, acoes = []) {
@@ -211,6 +211,7 @@
     else if (a === 'rn-gravar') { pedirReuniao('comecar', { titulo: '' }); falar(tr('Gravando. Avise as pessoas da reunião que ela está sendo gravada.'), 4000); }
     else if (a === 'rn-terminar') { pedirReuniao('terminar'); }
     else if (a === 'rn-painel') abrirReuniao('gravando');
+    else if (a.startsWith('rn-montar-') && rnPergunta) responderMontar(a.slice('rn-montar-'.length));
   });
   let tCarinho = null;
   pet.addEventListener('pointerenter', () => { tCarinho = setTimeout(() => { classe('feliz'); const c = pet.querySelector('.pet-coracao'); c.hidden = false; c.classList.remove('sobe'); void c.offsetWidth; c.classList.add('sobe'); }, 600); });
@@ -350,7 +351,8 @@
   // O app grava (reuniao.js); aqui só se pede e se mostra. Enquanto grava, o bichinho fica com o
   // sinal vermelho e o tempo; o painel tem Print, Marcar momento e Terminar (com confirmação).
   let rn = { gravando: false }; // último estado vindo do app
-  let rnTela = 'inicio'; // inicio | gravando | terminar | montando | pronta
+  let rnTela = 'inicio'; // inicio | gravando | terminar | montar | montando | pronta
+  let rnPergunta = null; // { pasta, inicio, fim } da gravação que espera a resposta: quando montar a nota
   let rnUltima = null; // { nota, pasta, assunto } da última nota pronta
   let rnPedido = 0;
   let rnMini = null; // miniatura da tela ou janela que os prints mostram
@@ -392,7 +394,7 @@
     $('rec').hidden = !rn.gravando;
     if (pet.classList.contains('gravando') !== !!rn.gravando) { classe('gravando', !!rn.gravando); desenharVisual(); }
     // Balão de pensamento com a câmera: um clique tira o print na hora (com os prints ligados).
-    $('pensa-print').hidden = !(rn.gravando && rn.printsLigados !== false);
+    $('pensa-print').hidden = !(rn.gravando && rn.printsLigados !== false && !rn.escolhendoTela);
     $('pensa-n').hidden = !rn.prints;
     $('pensa-n').textContent = rn.prints ? String(rn.prints) : '';
     $('menu-reuniao').textContent = rn.gravando ? tr('🎙 Reunião (gravando)') : tr('🎙 Gravar reunião');
@@ -414,13 +416,49 @@
   function abrirReuniao(tela) {
     calar(); menu(false); $('conversa').hidden = true;
     if ($('reuniao').hidden && Date.now() - rnMiniEm > 3000) rnMini = null; // antiga: espera a de agora
-    if (tela) rnTela = tela; else if (rn.gravando) rnTela = 'gravando'; else if (rn.processando && rn.processando.length) rnTela = 'montando'; else if (rnTela !== 'pronta') rnTela = 'inicio';
+    // Sem gravar, o menu abre sempre o começo (com o andamento das notas embaixo): o painel abria no
+    // "Montando a nota" e não deixava gravar a reunião seguinte (caso de 14/12).
+    if (tela) rnTela = tela; else if (rn.gravando) rnTela = 'gravando'; else rnTela = 'inicio';
     $('reuniao').hidden = false;
     A.enviar({ t: 'abrirConversa' });
     desenharReuniao();
   }
   function fecharReuniao() { $('reuniao').hidden = true; A.enviar({ t: 'fecharConversa' }); }
   function pedirReuniao(acao, dados = {}) { A.enviar({ t: 'reuniao', acao, id: ++rnPedido, ...dados }); }
+  const horaDa = (x) => { const m = /(\d{2})h(\d{2})/.exec(String((x && x.pasta) || '').split('/').pop() || ''); return m ? `${m[1]}:${m[2]}` : ''; };
+  const duracao = (x) => (x && x.inicio && x.fim ? Math.max(1, Math.round((x.fim - x.inicio) / 60000)) : null);
+  // "Gravação guardada. Quando monto a nota?" (pedido de 14/12): agora, quando estiver livre, depois.
+  function perguntarMontar(x) {
+    rnPergunta = { pasta: x.pasta, inicio: x.inicio, fim: x.fim };
+    classe('chamando'); setTimeout(() => classe('chamando', false), 1500);
+    if (!$('reuniao').hidden) { rnTela = 'montar'; desenharReuniao(); return; }
+    const d = duracao(x);
+    // Curto: o balão cresce para cima e um texto longo sai da janelinha (o aviso do peso fica no painel).
+    falar(`${tr('Gravação guardada')}${d ? ` (${d} min)` : ''}. ${tr('Quando monto a nota?')}`, 0,
+      // "Quando livre" cabe na linha do balão; a frase inteira fica na dica e no painel.
+      [['rn-montar-agora', tr('Agora')], ['rn-montar-livre', tr('Quando livre'), tr('Quando eu estiver livre (sem gravação nem ligação)')], ['rn-montar-depois', tr('Depois')]]);
+  }
+  function responderMontar(quando, pasta = rnPergunta && rnPergunta.pasta) {
+    if (!pasta) return;
+    pedirReuniao('montar', { pasta, quando });
+    if (rnPergunta && rnPergunta.pasta === pasta) rnPergunta = null;
+    const msg = quando === 'livre' ? tr('Vou montar quando você estiver livre.') : quando === 'depois' ? tr('Fica guardada. Monte quando quiser, pelo painel da reunião.') : '';
+    if (!$('reuniao').hidden) { rnTela = quando === 'agora' ? 'montando' : 'inicio'; desenharReuniao(); } else if (msg) falar(msg, 3000);
+  }
+  // O andamento das notas, embaixo do começo: a que está sendo montada e as que esperam.
+  function linhasNotas() {
+    const lista = rn.processando || [];
+    const p = lista.find((x) => x.fase !== 'na-fila') || lista[0];
+    const fase = (x) => (rn.notasPausadas && x.fase !== 'resumindo' ? tr('Pausada enquanto você grava. Continua de onde parou.') : x.fase === 'resumindo' ? tr('Escrevendo o resumo…') : x.fase === 'na-fila' ? tr('Na fila, esperando a vez…') : `${tr('Transcrevendo…')} ${x.pct || 0}%`);
+    const quando = { perguntar: tr('esperando sua resposta'), livre: tr('quando você estiver livre'), depois: tr('quando você pedir') };
+    const esperando = rn.aguardando || [];
+    let h = '';
+    if (p) h += `<p class="nota rn-andamento"><strong>${esc(tr('Nota em andamento'))}</strong> · ${esc(`${tr('reunião das')} ${horaDa(p)}`)}: ${esc(fase(p))}</p>`;
+    if (esperando.length) {
+      h += `<div class="rn-esperando"><p class="nota"><strong>${esc(tr('Gravações esperando para virar nota'))}</strong></p>${esperando.map((x) => `<p class="nota rn-espera-item"><span>${esc(`${tr('reunião das')} ${horaDa(x)}`)}${duracao(x) ? ` (${duracao(x)} min)` : ''} · ${esc(quando[x.montar] || '')}</span> <button type="button" class="botao-texto" data-rn="montar-agora" data-pasta="${esc(x.pasta)}">${esc(tr('Montar agora'))}</button></p>`).join('')}</div>`;
+    }
+    return h;
+  }
   function desenharReuniao(erro) {
     const corpo = $('rn-corpo');
     const acoes = $('rn-acoes');
@@ -428,12 +466,11 @@
     if (rnTela === 'inicio') {
       $('rn-titulo').textContent = tr('Gravar reunião');
       $('rn-passo').textContent = '';
-      corpo.innerHTML = `<label class="rn-campo"><span>${esc(tr('Título (opcional)'))}</span><input id="rn-nome" type="text" maxlength="120" placeholder="${esc(tr('Ex.: Alinhamento com o financeiro'))}"></label>
-        <p class="aj-motivo rn-aviso">${esc(tr('Avise as pessoas da reunião que ela está sendo gravada.'))}</p>
+      // Sem campo de título (pedido de 14/12: "deixe a IA que resume dar um título"): o resumo dá o assunto.
+      corpo.innerHTML = `<p class="aj-motivo rn-aviso">${esc(tr('Avise as pessoas da reunião que ela está sendo gravada.'))}</p>
         <p class="nota">${esc(tr('Para os prints, o sistema vai perguntar o que mostrar: escolha a janela da reunião (Meet, Zoom, Teams…) ou a tela onde ela está.'))}</p>
-        <p class="nota">${esc(tr('Grava você (microfone) e os outros (som do computador) em separado. O áudio fica no computador; no fim, a nota sai com a transcrição, os prints e o resumo.'))}</p>${msgErro}`;
+        <p class="nota">${esc(tr('Grava você (microfone) e os outros (som do computador) em separado. O áudio fica no computador; no fim, a nota sai com a transcrição, os prints e o resumo.'))}</p>${linhasNotas()}${msgErro}`;
       acoes.innerHTML = `<button type="button" class="botao-texto" data-rn="fechar">${esc(tr('Cancelar'))}</button><button type="button" class="botao primario" data-rn="comecar">${esc(tr('Começar a gravar'))}</button>`;
-      setTimeout(() => { const c = $('rn-nome'); if (c) c.focus(); }, 50);
     } else if (rnTela === 'gravando' || rnTela === 'terminar') {
       $('rn-titulo').textContent = rn.titulo || tr('Reunião');
       $('rn-passo').textContent = rn.gravando ? `${tr('gravando')} · ${relogio(Date.now() - rn.inicio)}` : '';
@@ -442,12 +479,19 @@
       corpo.innerHTML = `${aparelhos.length ? `<p class="nota rn-aparelhos">${aparelhos.map(esc).join('<br>')}</p>` : ''}
         <p class="rn-contas"><span>📷 ${rn.prints || 0}</span> <span>★ ${rn.marcas || 0}</span></p>
         ${rnMini && rn.printsLigados !== false ? `<figure class="rn-tela"><img src="${esc(rnMini)}" alt=""><figcaption><span>${esc(tr('Os prints mostram isto.'))}</span> <button type="button" class="botao-texto" data-rn="trocar-tela">${esc(tr('Trocar'))}</button></figcaption></figure>` : ''}
-        ${rn.printsLigados === false ? `<p class="aj-motivo">${esc(tr('Prints desligados nesta reunião.'))}</p>` : ''}
-        ${rnTela === 'terminar' ? `<p class="pergunta">${esc(tr('Terminar a reunião? A gravação para e a nota começa a ser montada.'))}</p>` : ''}${msgErro}`;
+        ${rn.escolhendoTela ? `<p class="aj-motivo rn-escolhendo">${esc(tr('Esperando você escolher a tela na janela do sistema.'))} ${esc(tr('Não está vendo? Ela pode ter ficado atrás de outra janela: aperte Alt+Tab ou a tecla Super.'))}</p>` : ''}
+        ${rn.printsLigados === false ? `<p class="aj-motivo">${esc(tr('Prints desligados nesta reunião.'))}${rn.motivoPrints && rn.motivoPrints !== 'desligados nas Configurações' ? ` <button type="button" class="botao-texto" data-rn="trocar-tela">${esc(tr('Escolher a tela'))}</button>` : ''}</p>` : ''}
+        ${rnTela === 'terminar' ? `<p class="pergunta">${esc(tr('Terminar a reunião? A gravação para.'))}</p>` : ''}${msgErro}`;
       acoes.innerHTML = rnTela === 'terminar'
         ? `<button type="button" class="botao-texto" data-rn="continuar">${esc(tr('Continuar gravando'))}</button><button type="button" class="botao primario" data-rn="terminar-sim">${esc(tr('Terminar'))}</button>`
-        : `<button type="button" class="botao-texto" data-rn="print"${rn.printsLigados === false ? ' disabled' : ''}>📷 ${esc(tr('Print'))}</button><button type="button" class="botao-texto" data-rn="marcar">★ ${esc(tr('Marcar momento'))}</button><button type="button" class="botao secundario" data-rn="terminar">⏹ ${esc(tr('Terminar'))}</button>`;
-    } else if (rnTela === 'montando') {
+        : `<button type="button" class="botao-texto" data-rn="print"${rn.printsLigados === false || rn.escolhendoTela ? ' disabled' : ''}>📷 ${esc(tr('Print'))}</button><button type="button" class="botao-texto" data-rn="marcar">★ ${esc(tr('Marcar momento'))}</button><button type="button" class="botao secundario" data-rn="terminar">⏹ ${esc(tr('Terminar'))}</button>`;
+    } else if (rnTela === 'montar' && rnPergunta) {
+      const d = duracao(rnPergunta);
+      $('rn-titulo').textContent = tr('Gravação guardada');
+      $('rn-passo').textContent = `${tr('reunião das')} ${horaDa(rnPergunta)}${d ? ` · ${d} min` : ''}`;
+      corpo.innerHTML = `<p class="pergunta">${esc(tr('Quando monto a nota?'))}</p><p class="nota">${esc(tr('Transcrever deixa o computador mais lento por alguns minutos.'))}</p>${msgErro}`;
+      acoes.innerHTML = `<button type="button" class="botao-texto" data-rn="montar-depois">${esc(tr('Depois'))}</button><button type="button" class="botao-texto" data-rn="montar-livre">${esc(tr('Quando eu estiver livre'))}</button><button type="button" class="botao primario" data-rn="montar-agora">${esc(tr('Agora'))}</button>`;
+    } else if (rnTela === 'montando' || rnTela === 'montar') {
       const lista = rn.processando || [];
       const p = lista.find((x) => x.fase !== 'na-fila') || lista[0];
       // Em fila, uma reunião por vez (pedido de 30/11): a que está sendo montada e quem espera.
@@ -456,9 +500,9 @@
       const linhaFila = fila.length ? `<p class="nota rn-fila">${esc(fila.length === 1 ? tr('Na fila: 1 reunião, começa quando esta terminar') : `${tr('Na fila')}: ${fila.length}`)}${fila.map(hora).filter(Boolean).length ? ` (${esc(fila.map(hora).filter(Boolean).join(', '))})` : ''}</p>` : '';
       $('rn-titulo').textContent = tr('Montando a nota');
       $('rn-passo').textContent = p && hora(p) ? `${tr('reunião das')} ${hora(p)}` : '';
-      corpo.innerHTML = p ? `<p>${esc(p.fase === 'resumindo' ? tr('Escrevendo o resumo…') : p.fase === 'na-fila' ? tr('Na fila, esperando a vez…') : tr('Transcrevendo…'))}</p><div class="rn-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct || 0}"><i style="width:${p.pct || 0}%"></i></div><p class="nota">${p.fase === 'na-fila' ? '' : `${p.pct || 0}%`}</p>${linhaFila}${msgErro}`
+      corpo.innerHTML = p ? `<p>${esc(rn.notasPausadas && p.fase !== 'resumindo' ? tr('Pausada enquanto você grava. Continua de onde parou.') : p.fase === 'resumindo' ? tr('Escrevendo o resumo…') : p.fase === 'na-fila' ? tr('Na fila, esperando a vez…') : tr('Transcrevendo…'))}</p><div class="rn-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct || 0}"><i style="width:${p.pct || 0}%"></i></div><p class="nota">${p.fase === 'na-fila' ? '' : `${p.pct || 0}%`}</p>${linhaFila}${msgErro}`
         : `<p>${esc(tr('Nada sendo montado agora.'))}</p>${msgErro}`;
-      acoes.innerHTML = `<button type="button" class="botao-texto" data-rn="fechar">${esc(tr('Fechar'))}</button>`;
+      acoes.innerHTML = `<button type="button" class="botao-texto" data-rn="fechar">${esc(tr('Fechar'))}</button><button type="button" class="botao secundario" data-rn="gravar-outra">🎙 ${esc(tr('Gravar outra reunião'))}</button>`;
     } else if (rnTela === 'pronta') {
       $('rn-titulo').textContent = tr('Nota da reunião pronta');
       $('rn-passo').textContent = '';
@@ -482,7 +526,7 @@
     const a = ev.target.closest('[data-rn]')?.dataset.rn;
     if (!a) return;
     if (a === 'fechar') fecharReuniao();
-    else if (a === 'comecar') { const b = ev.target.closest('button'); b.disabled = true; b.textContent = tr('Começando…'); pedirReuniao('comecar', { titulo: ($('rn-nome') || {}).value || '' }); }
+    else if (a === 'comecar') { const b = ev.target.closest('button'); b.disabled = true; b.textContent = tr('Começando…'); pedirReuniao('comecar', { titulo: '' }); }
     else if (a === 'print') { pedirReuniao('print'); }
     else if (a === 'marcar') { pedirReuniao('marcar'); }
     else if (a === 'terminar') { rnTela = 'terminar'; desenharReuniao(); }
@@ -491,9 +535,12 @@
     else if (a === 'nota' && rnUltima) pedirReuniao('abrir', { caminho: rnUltima.nota });
     else if (a === 'pasta' && rnUltima) pedirReuniao('abrir', { caminho: rnUltima.pasta });
     else if (a === 'trocar-tela') { const b = ev.target.closest('button'); b.disabled = true; pedirReuniao('trocarTela'); }
-  });
-  $('reuniao').addEventListener('keydown', (ev) => {
-    if (ev.target.id === 'rn-nome' && ev.key === 'Enter') { ev.preventDefault(); $('reuniao').querySelector('[data-rn=comecar]').click(); }
+    else if (a === 'gravar-outra') { rnTela = 'inicio'; desenharReuniao(); }
+    else if (a.startsWith('montar-')) {
+      const pasta = ev.target.closest('[data-pasta]')?.dataset.pasta;
+      if (pasta) { pedirReuniao('montar', { pasta, quando: 'agora' }); if (rnPergunta && rnPergunta.pasta === pasta) rnPergunta = null; }
+      else responderMontar(a.slice('montar-'.length));
+    }
   });
   function aoReuniao(e) {
     if (!e) return;
@@ -522,7 +569,9 @@
       if (!b.hidden) { b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok'); } else if ($('reuniao').hidden) falar(tr('Print guardado 📷'), 1200);
     }
     else if (e.evento === 'marca') { if ($('reuniao').hidden) falar(tr('Momento marcado ★'), 1200); }
-    else if (e.evento === 'parou') { rnTela = 'montando'; }
+    else if ((e.evento === 'parou' || e.evento === 'aguardando') && e.montar === 'perguntar') { perguntarMontar((e.aguardando || []).find((x) => x.pasta === e.pasta) || { pasta: e.pasta }); return; }
+    else if (e.evento === 'parou' && !e.montar) { rnTela = 'montando'; }
+    else if (e.evento === 'parou') { rnTela = 'inicio'; }
     else if (e.evento === 'pronta') {
       rnUltima = { nota: e.nota, pasta: e.pasta, assunto: e.assunto };
       rnTela = 'pronta';

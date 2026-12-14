@@ -4,7 +4,8 @@
 // é solto. Só o nome do programa é lido (nunca o áudio, o título da aba ou quem está na ligação).
 //
 // criar({ listar, aoMudar, agora, intervalo, gravando, nossos })
-//   listar()   → Promise<[{ app, binario, pid }]> (quem está usando o microfone agora)
+//   listar()   → Promise<[{ app, binario, pid, no }]> (quem está usando o microfone agora; no = o id
+//                do fluxo no PipeWire: cada ligação abre um fluxo novo)
 //   aoMudar(e) → { evento: 'detectada', app, nome } quando uma ligação passa de ~10 s
 //                { evento: 'acabou', app, nome } quando o programa da ligação solta o microfone por ~60 s
 //   gravando() → se o app está gravando uma reunião (aí o 'acabou' importa)
@@ -42,7 +43,7 @@ function listarPipeWire({ comando = process.env.ORQ_PW_DUMP || 'pw-dump' } = {})
         if (p['media.class'] !== 'Stream/Input/Audio') continue;
         // Captura do som do computador (monitor) não é microfone: fica de fora.
         if (p['stream.capture.sink'] === true || p['stream.capture.sink'] === 'true') continue;
-        l.push({ app: String(p['application.name'] || ''), binario: String(p['application.process.binary'] || ''), pid: Number(p['application.process.id']) || null });
+        l.push({ app: String(p['application.name'] || ''), binario: String(p['application.process.binary'] || ''), pid: Number(p['application.process.id']) || null, no: Number(o.id) || null });
       }
       ok(l);
     });
@@ -53,6 +54,11 @@ function criar({ listar = listarPipeWire, aoMudar = () => {}, agora = Date.now, 
   const vistos = new Map(); // nome do programa → desde quando usa o microfone
   let avisado = null; // nome do programa da ligação já avisada (não avisa de novo até ela acabar)
   let ultimaVez = 0; // última vez em que o programa avisado usava o microfone
+  // Os fluxos do microfone da ligação avisada. Sair de um Meet e entrar em outro logo depois (ou
+  // esperar na sala de espera do próximo) quase não solta o microfone, mas troca o fluxo: fluxos
+  // todos novos são uma ligação nova, e ela é avisada de novo (caso de 14/12: disse "Agora não" num
+  // Meet de teste e a reunião de verdade, minutos depois, não foi perguntada).
+  let fluxosAvisado = new Set();
   let relogio = null;
   let rodando = false;
 
@@ -65,26 +71,38 @@ function criar({ listar = listarPipeWire, aoMudar = () => {}, agora = Date.now, 
       const meus = new Set(nossos());
       const agoraMs = agora();
       const ativos = new Set();
+      const fluxos = new Map(); // nome do programa → ids dos fluxos dele agora
       for (const c of l) {
         if (c.pid && meus.has(c.pid)) continue;
         if (/^(ffmpeg|lavf)/i.test(c.app) || /^ffmpeg$/i.test(c.binario)) continue;
         const nome = nomeDe(c);
-        if (nome) ativos.add(nome);
+        if (!nome) continue;
+        ativos.add(nome);
+        if (!fluxos.has(nome)) fluxos.set(nome, new Set());
+        if (c.no) fluxos.get(nome).add(c.no);
       }
       for (const n of [...vistos.keys()]) if (!ativos.has(n)) vistos.delete(n);
       for (const n of ativos) if (!vistos.has(n)) vistos.set(n, agoraMs);
       if (avisado) {
-        if (ativos.has(avisado)) ultimaVez = agoraMs;
-        else if (agoraMs - ultimaVez >= acabouMs) {
-          const nome = avisado;
-          avisado = null;
-          if (gravando()) aoMudar({ evento: 'acabou', nome });
+        const agoraFluxos = fluxos.get(avisado) || new Set();
+        const novaLigacao = !gravando() && fluxosAvisado.size > 0 && agoraFluxos.size > 0 && ![...agoraFluxos].some((f) => fluxosAvisado.has(f));
+        if (novaLigacao) {
+          // Outra ligação no mesmo programa: conta os 10 s de novo, a partir de agora.
+          vistos.set(avisado, agoraMs);
+          avisado = null; fluxosAvisado = new Set();
+        } else {
+          if (ativos.has(avisado)) { ultimaVez = agoraMs; if (agoraFluxos.size) fluxosAvisado = agoraFluxos; }
+          else if (agoraMs - ultimaVez >= acabouMs) {
+            const nome = avisado;
+            avisado = null; fluxosAvisado = new Set();
+            if (gravando()) aoMudar({ evento: 'acabou', nome });
+          }
+          return;
         }
-        return;
       }
       for (const [nome, desde] of vistos) {
         if (agoraMs - desde < minimoMs) continue;
-        avisado = nome; ultimaVez = agoraMs;
+        avisado = nome; ultimaVez = agoraMs; fluxosAvisado = fluxos.get(nome) || new Set();
         if (!gravando()) aoMudar({ evento: 'detectada', nome });
         return;
       }
@@ -92,7 +110,7 @@ function criar({ listar = listarPipeWire, aoMudar = () => {}, agora = Date.now, 
   }
   return {
     ligar() { if (!relogio) { relogio = setInterval(() => { passo().catch(() => {}); }, intervalo); if (relogio.unref) relogio.unref(); } },
-    desligar() { clearInterval(relogio); relogio = null; vistos.clear(); avisado = null; },
+    desligar() { clearInterval(relogio); relogio = null; vistos.clear(); avisado = null; fluxosAvisado = new Set(); },
     passo,
     // A pessoa disse "agora não": esta ligação não é avisada de novo (a próxima, sim).
     estado: () => ({ avisado, vistos: [...vistos.keys()] }),

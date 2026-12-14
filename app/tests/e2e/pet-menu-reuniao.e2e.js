@@ -30,7 +30,7 @@ const TEXTOS = {
 for (const idioma of ['pt-BR', 'en']) {
   test(`menu do bichinho de dentro do app: reunião (${idioma})`, async (t) => {
     const app = await abrirApp({
-      config: { idioma, reunioesPasta: '~/Reuniões', reuniaoResumo: 'claude', reuniaoPrints: false },
+      config: { idioma, reunioesPasta: '~/Reuniões', reuniaoResumo: 'claude', reuniaoPrints: false, reuniaoMontar: 'agora' },
       env: { ORQ_REUNIAO_ENTRADA: 'teste', ORQ_VOZ_PYTHON: process.execPath, ORQ_VOZ_SCRIPT: FALSO, ORQ_REUNIAO_CLAUDE: CLAUDE },
     });
     t.after(() => app.fechar());

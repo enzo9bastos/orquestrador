@@ -21,9 +21,18 @@
   const textoFila = (n) => (n ? ` · <span>${n === 1 ? '1 na fila' : `${n} na fila`}</span>` : '');
   function processandoAoLado(lista) {
     const p = lista.find((x) => x.fase !== 'na-fila') || lista[0];
-    const fase = p.fase === 'resumindo' ? 'Escrevendo o resumo da anterior…' : p.fase === 'na-fila' ? 'A anterior está na fila para virar nota' : `Transcrevendo a anterior ${p.pct || 0}%`;
+    // Pausada (reuniaoPausar): parada enquanto esta é gravada; continua depois (pedido de 14/12).
+    const fase = e.notasPausadas && p.fase !== 'resumindo' ? `A anterior está pausada em ${p.pct || 0}% até você terminar` : p.fase === 'resumindo' ? 'Escrevendo o resumo da anterior…' : p.fase === 'na-fila' ? 'A anterior está na fila para virar nota' : `Transcrevendo a anterior ${p.pct || 0}%`;
     const mais = textoFila(naFila(lista) - (p.fase === 'na-fila' ? 1 : 0));
     return `<span class="rb-processando" title="A reunião anterior está virando nota ao mesmo tempo; a gravação desta não é afetada"><span class="rb-roda" aria-hidden="true"></span><span>${fase}</span>${mais}</span>`;
+  }
+  const hora = (x) => { const m = /(\d{2})h(\d{2})/.exec(String((x && x.pasta) || '').split('/').pop() || ''); return m ? `${m[1]}:${m[2]}` : ''; };
+  // Os prints: esperando a escolha da tela (a janela do sistema pode ter ficado atrás de outra) ou
+  // desligados sem querer, com o botão para escolher de novo (caso de 14/12).
+  function telaDosPrints() {
+    if (e.escolhendoTela) return '<span class="rb-tela" title="A janela do sistema para escolher a tela pode estar atrás de outra janela: aperte Alt+Tab ou a tecla Super">Escolha a tela dos prints na janela do sistema</span>';
+    if (e.printsLigados === false && e.motivoPrints !== 'desligados nas Configurações') return '<button type="button" class="botao-texto" data-rb="trocar-tela" title="Os prints estão desligados nesta reunião">Escolher a tela</button>';
+    return '';
   }
   function desenhar() {
     clearInterval(tRelogio);
@@ -35,14 +44,22 @@
       barra.innerHTML = confirmando
         ? `<span class="rb-ponto"></span><span>Terminar a reunião?</span><button type="button" class="botao-texto" data-rb="continuar">Continuar gravando</button><button type="button" class="botao-texto rb-terminar" data-rb="terminar-sim">Terminar</button>`
         : `<span class="rb-ponto"></span><span class="rb-tempo" title="${esc(e.titulo || 'Reunião')}">Gravando <span id="rb-relogio">${relogio(Date.now() - e.inicio)}</span></span>
-          <button type="button" class="botao-texto" data-rb="print" title="Print da tela agora"${e.printsLigados === false ? ' disabled' : ''}>📷 <span>${e.prints || 0}</span></button>
+          <button type="button" class="botao-texto" data-rb="print" title="Print da tela agora"${e.printsLigados === false || e.escolhendoTela ? ' disabled' : ''}>📷 <span>${e.prints || 0}</span></button>
           <button type="button" class="botao-texto" data-rb="marcar" title="Marcar este momento como importante">★ <span>${e.marcas || 0}</span></button>
-          <button type="button" class="botao-texto rb-terminar" data-rb="terminar">Terminar</button>${p ? processandoAoLado(e.processando) : ''}`;
+          <button type="button" class="botao-texto rb-terminar" data-rb="terminar">Terminar</button>${telaDosPrints()}${p ? processandoAoLado(e.processando) : ''}`;
       tRelogio = setInterval(() => { const r = $('rb-relogio'); if (r) r.textContent = relogio(Date.now() - e.inicio); }, 1000);
     } else if (p) {
       barra.hidden = false;
       barra.className = 'reuniao-barra montando';
       barra.innerHTML = `<span>${p.fase === 'resumindo' ? 'Escrevendo o resumo da reunião…' : p.fase === 'na-fila' ? 'Reunião na fila para virar nota…' : `Transcrevendo a reunião… ${p.pct || 0}%`}</span>${textoFila(naFila(lista) - (p.fase === 'na-fila' ? 1 : 0))}`;
+    } else if ((e.aguardando || []).length) {
+      // Gravação esperando para virar nota (pedido de 14/12: perguntar quando transcrever).
+      const a = e.aguardando[0];
+      const mais = e.aguardando.length > 1 ? ` · <span>${e.aguardando.length - 1} mais</span>` : '';
+      barra.hidden = false;
+      barra.className = 'reuniao-barra aguardando';
+      barra.innerHTML = `<span>Reunião das ${esc(hora(a))} gravada${a.montar === 'livre' ? ': vira nota quando você estiver livre' : a.montar === 'depois' ? ': vira nota quando você pedir' : '. Quando monto a nota?'}</span>${mais}
+        <button type="button" class="botao-texto" data-rb="montar-agora" data-pasta="${esc(a.pasta)}">Montar agora</button>${a.montar === 'perguntar' ? `<button type="button" class="botao-texto" data-rb="montar-livre" data-pasta="${esc(a.pasta)}">Quando eu estiver livre</button><button type="button" class="botao-texto" data-rb="montar-depois" data-pasta="${esc(a.pasta)}">Depois</button>` : ''}`;
     } else if (pronta) {
       barra.hidden = false;
       barra.className = 'reuniao-barra pronta';
@@ -60,6 +77,8 @@
     else if (a === 'terminar-sim') { confirmando = false; r = await R.terminar(); }
     else if (a === 'nota' && pronta) r = await R.abrir(pronta.nota);
     else if (a === 'fechar') { pronta = null; desenhar(); return; }
+    else if (a === 'trocar-tela') r = await R.trocarTela();
+    else if (a.startsWith('montar-')) r = await R.montar(ev.target.closest('[data-pasta]').dataset.pasta, a.slice('montar-'.length));
     if (r && r.erro) aviso(`Reunião: ${r.erro}`, 'erro');
   });
   R.aoMudar((novo) => {

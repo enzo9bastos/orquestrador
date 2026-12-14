@@ -2221,6 +2221,9 @@ button.arquivo-msg:hover, button.arquivo-msg:focus-visible { border-color: var(-
 .reuniao-barra .rb-roda { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--fg-3); border-top-color: transparent; animation: rb-gira 1s linear infinite; }
 @keyframes rb-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .reuniao-barra .rb-roda { animation: none; } }
+/* Esperando a escolha da tela dos prints; gravação esperando para virar nota (pedido de 14/12). */
+.reuniao-barra .rb-tela { margin-left: 4px; color: color-mix(in srgb, #d29922 80%, var(--fg)); }
+.reuniao-barra.aguardando { border-color: var(--borda-forte); }
 .aprovacao-recado .recado-leitura { white-space: pre-wrap; padding: 8px 10px; border-left: 3px solid var(--borda-forte); color: var(--fg); margin: 4px 0 2px; }
 .aprovacao-recado .recado-leitura[hidden], .aprovacao-recado .texto-aprovacao-editavel[hidden], .aprovacao-recado .aprovacao-acoes[hidden], .aprovacao-recado .nao-enviar-painel[hidden] { display: none; }
 .aprovacao-recado .nao-enviar-painel { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }

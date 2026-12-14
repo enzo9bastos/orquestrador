@@ -1212,7 +1212,7 @@ class Conversa {
     if (this.orquestrador && inicial && texto.trim().split(/\s/)[0] === inicial) this.marcarRodada(true);
     // Mensagem de workflow, de tópico aprovado/recusado ou recado de agente (por trás): a
     // resposta não vira notificação.
-    this.bastidor = /^<orq-(workflow|topico|recado) /.test(texto);
+    this.bastidor = /^<orq-(workflow|topico|recado|reuniao) /.test(texto);
     if (!this.proc) this.iniciar();
     // A conversa não subiu (cartão da pasta esperando resposta, pasta conferindo ou pasta que
     // sumiu): a mensagem espera na fila, à vista, e vai quando a conversa abrir. Nada se perde.

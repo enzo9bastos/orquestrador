@@ -187,6 +187,7 @@ contextBridge.exposeInMainWorld('orq', {
     print: () => ipcRenderer.invoke('reuniao:print'),
     marcar: (texto) => ipcRenderer.invoke('reuniao:marcar', texto),
     terminar: () => ipcRenderer.invoke('reuniao:terminar'),
+    montar: (pasta, quando) => ipcRenderer.invoke('reuniao:montar', pasta, quando),
     abrir: (caminho) => ipcRenderer.invoke('reuniao:abrir', caminho),
     voz: (deNovo) => ipcRenderer.invoke('reuniao:voz', !!deNovo),
     meet: () => ipcRenderer.invoke('reuniao:meet'),

@@ -479,7 +479,8 @@ function receber(m) {
   else if (m.t === 'reuniao') {
     const e = m.estado || {};
     gravando = !!e.gravando;
-    const chama = e.gravando || ['detectada', 'acabou', 'comecou-sozinha', 'pronta'].includes(e.evento);
+    // Também a pergunta de quando montar a nota (ao terminar, ou ao abrir o app com uma esperando).
+    const chama = e.gravando || ['detectada', 'acabou', 'comecou-sozinha', 'pronta'].includes(e.evento) || (['parou', 'aguardando'].includes(e.evento) && e.montar === 'perguntar');
     if (chama && modo === 'escondido') aparecer(() => paraTela(m)); else paraTela(m);
   }
   else if (m.t === 'imagem') { if (!TESTE && modo !== 'escondido') { win.showInactive(); win.setSkipTaskbar(true); win.setVisibleOnAllWorkspaces(true); } win.focus(); paraTela(m); }

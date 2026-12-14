@@ -68,7 +68,35 @@ test('detectar: o pw-dump é lido só pela classe do nó; o nome de cada program
   fs.writeFileSync(arq, JSON.stringify([{ app: 'Firefox', binario: 'firefox', pid: 5 }, { app: 'ffmpeg', binario: 'ffmpeg', pid: 6, monitor: true }]));
   process.env.PW_FALSO_ARQ = arq;
   const l = await D.listarPipeWire({ comando: path.join(__dirname, 'pw-dump-falso.js') });
-  assert.deepStrictEqual(l, [{ app: 'Firefox', binario: 'firefox', pid: 5 }], 'captura do som do computador fica de fora');
+  assert.deepStrictEqual(l, [{ app: 'Firefox', binario: 'firefox', pid: 5, no: 100 }], 'captura do som do computador fica de fora; o id do fluxo vem junto');
   assert.strictEqual(await D.listarPipeWire({ comando: '/nao/existe' }), null);
   for (const [bin, nome] of [['brave', 'o navegador'], ['msedge', 'o navegador'], ['Discord', 'o Discord'], ['webex', 'o Webex'], ['spotify', null]]) assert.strictEqual(D.nomeDe({ binario: bin, app: '' }), nome, bin);
+});
+
+// Caso de 14/12: "Agora não" num Meet de teste; saiu, e a reunião de verdade, minutos depois, não foi
+// perguntada. Entre uma e outra o navegador quase não soltou o microfone (sala de espera da próxima),
+// mas o fluxo do microfone é outro: é uma ligação nova.
+test('detectar: outra ligação no mesmo programa (fluxo do microfone novo) é perguntada de novo, mesmo sem soltar o microfone por 60 s', async () => {
+  const m = montar();
+  m.pôr([{ app: 'Brave', binario: 'brave', pid: 20, no: 301 }]);
+  await m.d.passo(); m.andar(11); await m.d.passo();
+  assert.deepStrictEqual(m.eventos, [{ evento: 'detectada', nome: 'o navegador' }]);
+  // A mesma ligação, com o mesmo fluxo (e um a mais), não é perguntada de novo.
+  m.pôr([{ app: 'Brave', binario: 'brave', pid: 20, no: 301 }, { app: 'Brave', binario: 'brave', pid: 20, no: 305 }]);
+  m.andar(30); await m.d.passo();
+  m.pôr([{ app: 'Brave', binario: 'brave', pid: 20, no: 305 }]);
+  m.andar(30); await m.d.passo();
+  assert.strictEqual(m.eventos.length, 1, 'o fluxo que ficou é da mesma ligação');
+  // Saiu e entrou na próxima em 8 s: o microfone voltou com um fluxo novo.
+  m.pôr([]); m.andar(8); await m.d.passo();
+  m.pôr([{ app: 'Brave', binario: 'brave', pid: 20, no: 412 }]);
+  m.andar(4); await m.d.passo();
+  assert.strictEqual(m.eventos.length, 1, 'a nova também espera os 10 s');
+  m.andar(11); await m.d.passo();
+  assert.deepStrictEqual(m.eventos[1], { evento: 'detectada', nome: 'o navegador' });
+  // Gravando, a troca de fluxo não pergunta nada (a gravação segue).
+  m.gravar(true);
+  m.pôr([{ app: 'Brave', binario: 'brave', pid: 20, no: 500 }]);
+  m.andar(20); await m.d.passo(); m.andar(20); await m.d.passo();
+  assert.strictEqual(m.eventos.length, 2);
 });

@@ -165,6 +165,15 @@ const PADRAO = {
   // Detectar a reunião pelo microfone (um programa de reunião usando o microfone): 'perguntar'
   // (o bichinho pergunta se grava), 'gravar' (começa sozinho, com o sinal à vista) ou 'desligado'.
   reuniaoDetectar: 'perguntar',
+  // Quando a gravação vira nota (pedido de 14/12: transcrever pesa no computador): 'perguntar' (o
+  // bichinho pergunta: agora, quando estiver livre ou depois), 'agora' (monta logo, como era) ou
+  // 'livre' (monta quando não houver gravação nem ligação). reuniaoPausar: a transcrição para
+  // enquanto outra reunião é gravada e continua depois, de onde parou.
+  reuniaoMontar: 'perguntar',
+  reuniaoPausar: true,
+  // A nota pronta vai à conversa do orquestrador, por trás, para ele ler a nota inteira e os prints
+  // (pedido de 14/12). Sem a rodada iniciada, espera ela abrir.
+  reuniaoOrquestrador: true,
   // Ditado (falar em vez de escrever; ditado.js). ditadoModelo: '' = o que acompanha a fala neste
   // computador (o leve; com placa NVIDIA, o robusto); ou small, large-v3-turbo, large-v3.
   // ditadoContinua: depois de enviar a mensagem o ditado continua ouvindo (a próxima fala já é a
@@ -313,6 +322,9 @@ function validar(m) {
       case 'reuniaoModeloLocal': aceitar(k, /^[\w.:/-]{1,80}$/.test(texto(v)), texto(v)); break;
       case 'reuniaoPrints': aceitar(k, typeof v === 'boolean', v); break;
       case 'reuniaoDetectar': aceitar(k, ['perguntar', 'gravar', 'desligado'].includes(v), v); break;
+      case 'reuniaoMontar': aceitar(k, ['perguntar', 'agora', 'livre'].includes(v), v); break;
+      case 'reuniaoPausar': aceitar(k, typeof v === 'boolean', v); break;
+      case 'reuniaoOrquestrador': aceitar(k, typeof v === 'boolean', v); break;
       case 'ditadoModelo': aceitar(k, ['', 'small', 'large-v3-turbo', 'large-v3'].includes(v), v); break;
       case 'ditadoRevisor': aceitar(k, ['', 'nenhum', 'large-v3-turbo', 'large-v3'].includes(v), v); break;
       case 'ditadoContinua': case 'ditadoEnviarPorVoz': aceitar(k, typeof v === 'boolean', v); break;

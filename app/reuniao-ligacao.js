@@ -2,7 +2,8 @@
 // de verdade (reuniao-pecas.js, transcricao.js), a tela do app e o bichinho.
 //
 // IPC (só a tela do app chama): reuniao:estado, reuniao:comecar, reuniao:print, reuniao:marcar,
-// reuniao:terminar, reuniao:abrir, reuniao:voz (motor, modelos e recomendações para as Configurações).
+// reuniao:terminar, reuniao:montar, reuniao:abrir, reuniao:voz (motor, modelos e recomendações para
+// as Configurações).
 // Eventos para a tela: 'reuniao:mudou' (estado). O bichinho recebe { t: 'reuniao', ... }.
 const path = require('path');
 const { app, BrowserWindow, desktopCapturer, ipcMain, shell, Notification, clipboard } = require('electron');
@@ -11,7 +12,7 @@ const meetFalantes = require('./meet-falantes');
 const pecas = require('./reuniao-pecas');
 const transcricao = require('./transcricao');
 
-function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, emTeste = false }) {
+function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, conversa = null, emTeste = false }) {
   // --- prints: janela escondida que segura a imagem da tela ---------------------------
   let janela = null;
   let tela = null; // { miniatura, largura, altura } do que está sendo mostrado
@@ -30,8 +31,14 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
     const f = esperando.get(m.id);
     if (f) { esperando.delete(m.id); f(m); }
   });
+  // No Wayland a escolha da tela é uma janela do sistema. Quando ela fica sem resposta (foi para trás
+  // de outra janela), o sistema não abre outra para o mesmo app: o pedido novo esperava a antiga,
+  // escondida (caso de 14/12: "ele iniciou sem dar opção de selecionar a tela"). Aqui fica a escolha
+  // que ainda está aberta; um pedido novo recebe a resposta dela, e o painel diz onde ela está.
+  let escolhaAberta = null;
   async function abrirCaptura() {
     if (janela) return { ok: true };
+    r.escolhendoTela(true);
     janela = new BrowserWindow({ show: false, width: 320, height: 200, webPreferences: { preload: path.join(__dirname, 'voz', 'captura-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, partition: 'captura-reuniao' } });
     // A janela da reunião ou uma tela inteira. No Wayland o pedido passa pelo sistema, que mostra a
     // escolha (janela ou monitor) uma vez; o que a pessoa escolher é o que os prints mostram.
@@ -42,12 +49,29 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
       // sessão: um app em X11 dentro de uma sessão Wayland recebia a lista misturada e a captura falhava.
       const plataforma = app.commandLine.getSwitchValue('ozone-platform') || (process.env.WAYLAND_DISPLAY ? 'wayland' : 'x11');
       const wayland = plataforma === 'wayland';
-      desktopCapturer.getSources({ types: wayland ? ['window', 'screen'] : ['screen'], thumbnailSize: { width: 0, height: 0 } })
-        .then((s) => cb(s.length ? { video: s[0] } : {})).catch(() => cb({}));
+      const responder = (x) => { try { cb(x); } catch { /* quem pediu já foi embora */ } };
+      if (!escolhaAberta) {
+        const fontes = () => desktopCapturer.getSources({ types: wayland ? ['window', 'screen'] : ['screen'], thumbnailSize: { width: 0, height: 0 } });
+        // Nos testes, ORQ_REUNIAO_TELA_ESPERA faz a escolha ficar aberta até esse arquivo existir
+        // (a pessoa que ainda não respondeu a janela do sistema); cada pedido vira uma linha em
+        // <arquivo>.pedidas: "pedida" (janela nova do sistema) ou "reusada" (esperou a aberta).
+        const arqEspera = emTeste && process.env.ORQ_REUNIAO_TELA_ESPERA;
+        if (arqEspera) require('fs').appendFileSync(`${arqEspera}.pedidas`, 'pedida\n');
+        escolhaAberta = arqEspera ? new Promise((ok) => { const t = setInterval(() => { if (require('fs').existsSync(arqEspera)) { clearInterval(t); ok(fontes()); } }, 100); }) : fontes();
+        const esta = escolhaAberta;
+        esta.finally(() => { if (escolhaAberta === esta) escolhaAberta = null; }).catch(() => {});
+      }
+      else if (emTeste && process.env.ORQ_REUNIAO_TELA_ESPERA) require('fs').appendFileSync(`${process.env.ORQ_REUNIAO_TELA_ESPERA}.pedidas`, 'reusada\n');
+      escolhaAberta.then((s) => responder(s.length ? { video: s[0] } : {}), () => responder({}));
     });
     await janela.loadFile(path.join(__dirname, 'voz', 'captura.html'));
-    const res = await pedir({ t: 'iniciar' }, 120000);
-    if (res.erro) { fecharCaptura(); return { erro: res.erro }; }
+    const res = await pedir({ t: 'iniciar' }, emTeste && process.env.ORQ_REUNIAO_ESCOLHA_MS ? Number(process.env.ORQ_REUNIAO_ESCOLHA_MS) : 120000);
+    if (res.erro) {
+      fecharCaptura();
+      r.escolhendoTela(false);
+      return { erro: escolhaAberta ? 'a janela do sistema para escolher a tela não foi respondida (ela pode estar atrás de outra janela)' : res.erro };
+    }
+    r.printsLigados();
     // A miniatura do que foi escolhido, para a pessoa conferir se é a tela da reunião. Sai em
     // seguida, sem segurar o começo da gravação nem os prints.
     tamanhoDaTela = { largura: res.largura, altura: res.altura };
@@ -118,11 +142,16 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
     gravar: (trilha, arquivo) => pecas.gravar(trilha, arquivo),
     capturar,
     transcrever: (arquivo, o) => transcricao.transcrever(arquivo, { ...o, modelo: modelo(), escolhido: config.ler().vozPython }),
+    pausarTranscricao: () => transcricao.pausar(),
+    continuarTranscricao: () => transcricao.continuar(),
+    // A nota pronta vai ao orquestrador (reuniaoOrquestrador, ligado por padrão).
+    paraOrquestrador: () => !!conversa && config.ler().reuniaoOrquestrador !== false,
     resumir,
     // Quem falou, pelo Google Meet: o programa da extensão só guarda enquanto há gravação.
     falantes: { comecou: (inicio) => meetFalantes.marcarGravando(inicio), parou: () => meetFalantes.marcarGravando(null), nomear: (meta, trechos) => meetFalantes.nomear(meta, trechos) },
     aoMudar: (e) => {
       avisarTudo(e);
+      if (e.evento === 'pronta') { talvezParaLer = true; setTimeout(entregarAoOrquestrador, 0); }
       if (e.evento === 'pronta' && Notification.isSupported() && !emTeste) {
         try { new Notification({ title: 'Nota da reunião pronta', body: e.assunto || 'Reunião' }).show(); } catch { /* sem notificações */ }
       }
@@ -131,7 +160,8 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
 
   // As ações, iguais para a tela do app e para o bichinho.
   async function comecar(titulo) {
-    const est = await r.comecar({ titulo: typeof titulo === 'string' ? titulo : '' });
+    await r.comecar({ titulo: typeof titulo === 'string' ? titulo : '' });
+    vigiarNotas();
     // Os prints pedem a tela uma vez, logo no começo (no Wayland, o sistema pergunta qual tela).
     if (config.ler().reuniaoPrints !== false) {
       const a = await abrirCaptura();
@@ -139,7 +169,24 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
     } else r.printsDesligados('desligados nas Configurações');
     return r.estado();
   }
-  async function terminar() { fecharCaptura(); const t = await r.terminar(); return { pasta: t.pasta }; }
+  // Quando a gravação vira nota: o que estiver nas Configurações (padrão: perguntar).
+  const modoMontar = () => config.ler().reuniaoMontar || 'perguntar';
+  async function terminar() {
+    fecharCaptura();
+    const modo = modoMontar();
+    const t = await r.terminar({ montar: modo === 'agora' ? true : modo });
+    vigiarNotas();
+    return { pasta: t.pasta };
+  }
+  // A resposta da pergunta (ou o pedido da pessoa): 'agora', 'livre' ou 'depois'.
+  async function montar(pasta, quando) {
+    const alvo = path.resolve(String(pasta || ''));
+    if (!r.estado().aguardando.some((a) => a.pasta === alvo)) throw new Error('esta reunião não está esperando para virar nota');
+    if (quando === 'agora') { r.processar(alvo).catch(() => {}); return { pasta: alvo, quando }; }
+    r.aguardar(alvo, quando);
+    vigiarNotas();
+    return { pasta: alvo, quando };
+  }
   // Trocar a tela ou janela dos prints no meio da reunião (o sistema pergunta de novo).
   async function trocarTela() {
     if (!r.estado().gravando) throw new Error('nenhuma reunião sendo gravada');
@@ -177,6 +224,36 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
     },
   });
   detectar.ligar();
+
+  // --- a nota e o computador livre ------------------------------------------------
+  // Gravando outra reunião, a transcrição da anterior fica parada (reuniaoPausar) e continua depois.
+  // "Quando eu estiver livre": a nota começa quando não há gravação nem ligação (o microfone livre
+  // de programa de reunião há ~1 min, pelo detector).
+  // A nota pronta vai à conversa do orquestrador, por trás, quando ela estiver aberta e parada
+  // (sem a rodada iniciada, espera; o app nunca acorda o orquestrador por conta própria). Uma
+  // nota por vez; cada uma é entregue uma vez só (reuniao.json: orquestrador = 'entregue').
+  let talvezParaLer = true;
+  function entregarAoOrquestrador() {
+    if (!conversa || !talvezParaLer || config.ler().reuniaoOrquestrador === false) return false;
+    let o = null;
+    try { o = conversa.lista().find((x) => x.orquestrador); } catch { return false; }
+    if (!(o && o.vivo) || o.ocupado) return false;
+    const lista = r.paraLer();
+    if (!lista.length) { talvezParaLer = false; return false; }
+    const n = lista[0];
+    try { conversa.mandar(o.id, reuniao.mensagemAoOrquestrador(n)); } catch { return false; }
+    r.lidaPeloOrquestrador(n.pasta);
+    return true;
+  }
+  function vigiarNotas() {
+    entregarAoOrquestrador();
+    const est = r.estado();
+    if (est.gravando && config.ler().reuniaoPausar !== false) r.pausarNotas(); else r.continuarNotas();
+    if (est.gravando || detectar.estado().avisado) return;
+    for (const a of est.aguardando) if (a.montar === 'livre') r.processar(a.pasta).catch(() => {});
+  }
+  const tNotas = setInterval(vigiarNotas, emTeste ? 300 : 5000);
+  if (tNotas.unref) tNotas.unref();
   // Abrir a nota ou a pasta: só o que está dentro da pasta das reuniões.
   async function abrir(caminho) {
     const base = config.ler().reunioesPasta;
@@ -191,6 +268,7 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
   ipcMain.handle('reuniao:print', seguro(async () => r.print()));
   ipcMain.handle('reuniao:marcar', seguro(async (texto) => r.marcar(typeof texto === 'string' ? texto : '')));
   ipcMain.handle('reuniao:terminar', seguro(async () => terminar()));
+  ipcMain.handle('reuniao:montar', seguro(async (pasta, quando) => montar(pasta, quando)));
   ipcMain.handle('reuniao:abrir', seguro(async (caminho) => abrir(caminho)));
   ipcMain.handle('reuniao:trocarTela', seguro(async () => trocarTela()));
   ipcMain.handle('reuniao:tela', async () => miniaturaAgora().catch(() => null));
@@ -225,8 +303,17 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
     return { maquina: m, motor: transcricao.acharMotor({ escolhido: c.vozPython, deNovo: !!deNovo }), modelos: transcricao.modelos(m), resumo: recomendacao, pasta: c.reunioesPasta, ditado: (() => { const D = require('./ditado'); return { recomendado: D.recomendado(m), revisor: D.revisorDoDitado({ escolhido: '', modelo: c.ditadoModelo || D.recomendado(m), maquina: m, modelos: transcricao.modelos(m) }) }; })() };
   }));
 
-  // Reunião que ficou no meio (o app fechou gravando ou montando a nota): monta a nota agora.
-  setTimeout(() => { for (const p of r.pendentes()) r.processar(p.pasta).catch(() => {}); }, emTeste ? 300 : 15000);
+  // Reunião que ficou no meio (o app fechou gravando ou montando a nota). A que já estava virando
+  // nota continua; a que esperava a pessoa continua esperando do mesmo jeito; a que ficou só gravada
+  // segue as Configurações (padrão: perguntar).
+  setTimeout(() => {
+    for (const p of r.pendentes()) {
+      const quando = p.meta.montar || (p.meta.estado === 'transcrevendo' || modoMontar() === 'agora' ? null : modoMontar());
+      if (!quando) { r.processar(p.pasta).catch(() => {}); continue; }
+      try { r.aguardar(p.pasta, quando); } catch { /* a pasta mudou no caminho */ }
+    }
+    vigiarNotas();
+  }, emTeste ? 300 : 15000);
 
   // Pedido do bichinho: as mesmas ações da tela.
   async function executar(acao, dados = {}) {
@@ -234,12 +321,13 @@ function ligar({ config, comandoClaude, ambiente, enviarTela, avisarBichinho, em
     if (acao === 'print') return r.print();
     if (acao === 'marcar') return r.marcar(typeof dados.texto === 'string' ? dados.texto : '');
     if (acao === 'terminar') return terminar();
+    if (acao === 'montar') return montar(dados.pasta, dados.quando);
     if (acao === 'abrir') return abrir(dados.caminho);
     if (acao === 'trocarTela') return trocarTela();
     if (acao === 'tela') return { tela: await miniaturaAgora() };
     throw new Error('ação desconhecida');
   }
-  return { reuniao: r, executar, detectar, encerrar: async () => { detectar.desligar(); fecharCaptura(); await r.encerrar(); } };
+  return { reuniao: r, executar, detectar, encerrar: async () => { detectar.desligar(); clearInterval(tNotas); fecharCaptura(); await r.encerrar(); transcricao.soltarAoSair(); } };
 }
 
 module.exports = { ligar };

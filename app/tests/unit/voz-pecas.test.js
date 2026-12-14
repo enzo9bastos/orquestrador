@@ -49,6 +49,46 @@ test('voz: erro do motor, arquivo que não existe e cancelar viram erro claro; a
   assert.strictEqual(r.trechos.length, 2, 'a fila continua depois de um cancelado');
 });
 
+// Pedido de 14/12: gravando uma reunião com a anterior transcrevendo, a tela travava. Parada, a
+// transcrição não usa o processador; continua de onde estava; parada, a fila não começa outra.
+test('voz: pausar para a transcrição na hora e continuar a retoma de onde parou; parada, a fila não anda; cancelar parada funciona', async () => {
+  const log = path.join(casa, 'voz-pausa.log');
+  process.env.ORQ_VOZ_PYTHON = process.execPath; process.env.ORQ_VOZ_SCRIPT = FALSO; process.env.VOZ_FALSO_LOG = log;
+  process.env.VOZ_FALSO_MS = '300';
+  const arq = path.join(casa, 'outros.opus');
+  fs.writeFileSync(arq, 'x');
+  try {
+    const pcts = [];
+    const p = transcricao.transcrever(arq, { aoProgresso: (x) => pcts.push(x) });
+    await new Promise((r) => setTimeout(r, 450)); // o 1º trecho saiu (300 ms)
+    transcricao.pausar();
+    assert.strictEqual(transcricao.pausada(), true);
+    const naPausa = pcts.length;
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.strictEqual(pcts.length, naPausa, 'parada, nada anda');
+    transcricao.continuar();
+    const r = await p;
+    assert.strictEqual(r.trechos.length, 2, 'retomou de onde parou e terminou');
+    // Parada antes de começar: a próxima da fila espera.
+    transcricao.pausar();
+    const linhas = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').length : 0);
+    const antes = linhas();
+    const q = transcricao.transcrever(arq, {});
+    await new Promise((x) => setTimeout(x, 500));
+    assert.strictEqual(linhas(), antes, 'parada, a próxima não começa');
+    transcricao.continuar();
+    assert.strictEqual((await q).trechos.length, 2);
+    // Cancelar com ela parada no meio.
+    const c = new AbortController();
+    const z = transcricao.transcrever(arq, { sinal: c.signal });
+    await new Promise((x) => setTimeout(x, 450));
+    transcricao.pausar();
+    c.abort();
+    await assert.rejects(z, /cancelado/);
+    transcricao.continuar();
+  } finally { delete process.env.VOZ_FALSO_MS; transcricao.continuar(); }
+});
+
 test('voz: recomendação pelo computador e os modelos que já estão nele', () => {
   assert.strictEqual(transcricao.recomendado({ nucleos: 4, memoriaGB: 8, nvidia: null }), 'small');
   assert.strictEqual(transcricao.recomendado({ nucleos: 14, memoriaGB: 31, nvidia: null }), 'large-v3-turbo');

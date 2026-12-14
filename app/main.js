@@ -1207,6 +1207,7 @@ app.whenReady().then(() => {
     ambiente: () => conversa.ambienteLimpo(),
     enviarTela: (canal, dado) => enviar(canal, dado),
     avisarBichinho: (e) => ajudante.reuniao(e),
+    conversa,
     emTeste: process.env.ORQ_APP_E2E === '1',
   });
   ajudante.ligar({ reuniao: (acao, dados) => reuniaoApp.executar(acao, dados) });
