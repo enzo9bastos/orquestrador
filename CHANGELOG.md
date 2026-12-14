@@ -4,6 +4,14 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.2 (2026-12-14)
+
+## Text to copy is no longer treated as a terminal command
+
+- A message draft in a code block (for you to copy and send) no longer opens "asks for an action" as if it were a command to run, even when the reply says "paste".
+- Text blocks in the conversation keep only **Copy**; the **▶ Terminal** button stays on real commands.
+- Claude now starts knowing how to mark them: text to copy in a `text` block, commands in a `bash` block.
+
 ## 0.29.1 (2026-12-14)
 
 ## Clicking an agent opens its terminal
