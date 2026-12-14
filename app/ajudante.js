@@ -14,6 +14,7 @@ const path = require('path');
 const { spawn, execFile } = require('child_process');
 const readline = require('readline');
 const config = require('./config');
+const blocos = require('./renderer/blocos');
 
 const ARQ = path.join(os.homedir(), '.config', 'orq-app', 'pet.json');
 const SOQUETE = path.join(os.homedir(), '.cache', 'orq-app', 'ajudante.sock');
@@ -160,7 +161,10 @@ function perguntar(texto, imagem) {
 const PEDE_ACAO = /\b(rode|rodar|rode de novo|execute|executar|cole|colar|no seu (computador|terminal)|me mande|me envie|me manda)\b/i;
 function pedeAcao(texto) {
   const t = String(texto || '');
-  const comandos = [...t.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1].trim()).filter(Boolean);
+  // Só bloco de comando: texto para copiar (```text, ou uma mensagem sem rótulo)
+  // não é pedido para rodar nada (pedido de 2026-12-14; blocos.js).
+  const comandos = [...t.matchAll(/```([^\n]*)\n([\s\S]*?)```/g)]
+    .filter((m) => blocos.ehComando(m[1], m[2])).map((m) => m[2].trim()).filter(Boolean);
   if (!comandos.length || !PEDE_ACAO.test(t.replace(/```[\s\S]*?```/g, ''))) return null;
   const resumo = t.replace(/```[\s\S]*?```/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400);
   return { comandos, resumo };

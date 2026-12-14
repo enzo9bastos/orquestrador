@@ -110,6 +110,13 @@ test('conversa', async (t) => {
     await app.avaliar("document.querySelector('[data-aba=aba-orquestrador]').click()");
   });
 
+  // Pedido de 2026-12-14: o rascunho de uma mensagem veio num bloco e ganhou "▶ Terminal".
+  await t.test('bloco de texto (```text ou uma mensagem sem rótulo) fica só com Copiar; ```bash tem ▶ Terminal', async () => {
+    await injetar({ tipo: 'assistant', message: { content: [{ type: 'text', text: 'Dois textos para você mandar:\n\n```text\nOi, Ana! O acesso já está liberado.\n```\n\n```\nBruno, mudei o cadastro dele para Inativo e a ficha acompanhou.\nAcho que o que prendeu foi o segundo cartão ligado à mesma ficha.\n```\n\nE para conferir:\n\n```bash\nls -la\n```' }] } });
+    const r = await app.avaliar(`[...document.querySelectorAll('#mensagens .caixa-codigo')].slice(-3).map((c) => [...c.querySelectorAll('[data-codigo]')].map((b) => b.dataset.codigo).join(','))`);
+    assert.deepStrictEqual(r, ['copiar', 'copiar', 'copiar,terminal']);
+  });
+
   await t.test('saída de comando (/model, /usage) aparece', async () => {
     await injetar({ tipo: 'user', message: { role: 'user', content: '<local-command-stdout>Current model: X</local-command-stdout>' } });
     assert.ok(await app.avaliar("[...document.querySelectorAll('.saida-comando')].some((s) => s.innerText.includes('Current model'))"));

@@ -197,6 +197,10 @@ test('pet: resposta que pede para rodar um comando vira pendência "acao" até o
   assert.ok(ajudante.pedeAcao('Rode de novo no seu computador:\n\n```\n./instalar.sh --aplicar\n```'));
   assert.strictEqual(ajudante.pedeAcao('Rodou tudo certo:\n```\nok\n```'), null, 'relato, não pedido');
   assert.strictEqual(ajudante.pedeAcao('Rode os testes depois.'), null, 'sem comando para rodar');
+  // Pedido de 2026-12-14: texto para copiar num bloco não é comando, mesmo com "Cole" na resposta.
+  assert.strictEqual(ajudante.pedeAcao('Cole a mensagem no grupo:\n\n```\nBruno, mudei o cadastro dele para Inativo e a ficha acompanhou.\nAcho que o que prendeu foi o segundo cartão.\n```'), null, 'mensagem sem rótulo');
+  assert.strictEqual(ajudante.pedeAcao('Cole no e-mail:\n\n```text\nOi, Ana! Liberado.\n```'), null, '```text');
+  assert.deepStrictEqual(ajudante.pedeAcao('Mande este texto e rode o comando:\n\n```text\nOi, Ana! Liberado.\n```\n\n```bash\n./instalar.sh\n```').comandos, ['./instalar.sh'], 'só o bloco de comando');
   ajudante.ligar({ janela: () => ({ isFocused: () => false, isMinimized: () => false }), presenca: async () => ({ foco: 'outro', visivel: false }), conversa: { responder: () => true }, enviarTela: () => {} });
   ajudante.pendencias([]);
   ajudante.aviso({ tipo: 'resposta', id: 'orquestrador', orquestrador: true, texto: 'Execute no seu terminal:\n```\nls -la\n```' });

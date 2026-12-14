@@ -332,7 +332,8 @@
   }
 
   // Bloco de código na conversa: Copiar e "▶ Terminal" (escreve no terminal
-  // do app sem executar; a pessoa confere e aperta Enter).
+  // do app sem executar; a pessoa confere e aperta Enter). Texto para copiar
+  // (```text, ou uma mensagem sem rótulo) fica só com Copiar (blocos.js).
   function botoesDeCodigo(raiz) {
     for (const pre of raiz.querySelectorAll('pre')) {
       if (pre.parentElement.classList.contains('caixa-codigo')) continue;
@@ -344,7 +345,11 @@
       embrulho.append(pre);
       const barra = document.createElement('div');
       barra.className = 'acoes-codigo';
-      barra.innerHTML = '<button type="button" data-codigo="copiar" title="Copiar">Copiar</button><button type="button" data-codigo="terminal" title="Escrever no terminal do app (sem executar)">▶ Terminal</button>';
+      const lingua = ((pre.querySelector('code') || pre).className.match(/(?:^|\s)language-(\S+)/) || [])[1] || '';
+      const comando = window.orqBlocos.ehComando(lingua, pre.textContent);
+      embrulho.classList.toggle('bloco-texto', !comando);
+      barra.innerHTML = '<button type="button" data-codigo="copiar" title="Copiar">Copiar</button>'
+        + (comando ? '<button type="button" data-codigo="terminal" title="Escrever no terminal do app (sem executar)">▶ Terminal</button>' : '');
       embrulho.append(barra);
     }
   }

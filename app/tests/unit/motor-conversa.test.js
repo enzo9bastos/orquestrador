@@ -1050,3 +1050,13 @@ test('a conversa do Claude sobe sabendo que o usuário não vê o pensamento nem
   assert.match(instr, /antes de perguntar.*use a ferramenta mcp__orq-app__mostrar com o texto completo/);
   assert.match(instr, /Não diga "acima" sobre algo que não foi mostrado/);
 });
+
+// Pedido de 14/12: texto para copiar ia num bloco sem rótulo e o app o tratava como comando.
+test('a conversa do Claude sobe sabendo separar texto para copiar (```text) de comando (```bash)', () => {
+  const c = new conversa._Conversa({ id: 'blocos', titulo: 'Conversa blocos' });
+  const a = c.argumentos();
+  const instr = a[a.indexOf('--append-system-prompt') + 1];
+  assert.match(instr, /bloco ```bash \(ou sh\) como comando/);
+  assert.match(instr, /\(mensagem, e-mail, resposta, nota, texto de um campo\) vai em bloco ```text/);
+  assert.strictEqual(a.filter((x) => x === '--append-system-prompt').length, 1);
+});
