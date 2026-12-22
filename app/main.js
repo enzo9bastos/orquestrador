@@ -503,12 +503,15 @@ ipcMain.handle('conversa:configurar', (_e, id, o) => conversa.configurar(id, o))
 // Lista de modelos (modelos.js): a tela recebe a guardada na hora; passada a validade, o app
 // pergunta de novo ao Claude por trás e avisa se mudou. Nos testes, só com ORQ_MODELOS_SONDA=1.
 const modelos = require('./modelos');
+const listasDeModelos = () => ({ claude: modelos.lista(), codex: modelos.codex.lista() });
 async function renovarModelos(sempre = false) {
   if (process.env.ORQ_APP_TESTE === '1' && process.env.ORQ_MODELOS_SONDA !== '1') return;
-  if (!sempre && !modelos.velha()) return;
-  try { if (await modelos.atualizar({ comando: ias.comando('claude', config.ler().iasCaminhos), env: conversa.ambienteLimpo() })) enviar('conversa:modelos', modelos.lista()); } catch { /* fica a lista que havia */ }
+  await Promise.all([['claude', modelos], ['codex', modelos.codex]].map(async ([ia, m]) => {
+    if (!sempre && !m.velha()) return;
+    try { if (await m.atualizar({ comando: ias.comando(ia, config.ler().iasCaminhos), env: conversa.ambienteLimpo() })) enviar('conversa:modelos', listasDeModelos()); } catch { /* fica a lista que havia */ }
+  }));
 }
-ipcMain.handle('conversa:modelos', () => { renovarModelos(); return modelos.lista(); });
+ipcMain.handle('conversa:modelos', () => { renovarModelos(); return listasDeModelos(); });
 ipcMain.handle('conversa:reiniciar', (_e, id, porque) => conversa.reiniciar(id, porque === 'login' ? 'login' : undefined));
 // Conversa nova: a tela pode escolher a pasta e o motor (janela "Nova conversa"). A pasta é
 // conferida no motor (existe, é pasta, caminho de verdade); pasta ruim devolve erro.

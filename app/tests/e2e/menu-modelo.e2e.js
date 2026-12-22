@@ -155,3 +155,24 @@ test('modelo novo no Claude aparece no menu sozinho', async (t) => {
   await app.esperar("/Opus 9\\.1/.test(document.getElementById('opcoes-modelo').textContent)", 15000);
   assert.deepStrictEqual(app.erros, []);
 });
+
+test('conversa no Codex: o menu mostra os modelos do Codex, marca o em uso e a escolha vale; sem subagentes', async (t) => {
+  const cx = (id, nome, niveis, padrao) => ({ id, model: id, displayName: nome, hidden: false, isDefault: padrao, supportedReasoningEfforts: niveis.map((reasoningEffort) => ({ reasoningEffort })) });
+  process.env.ORQ_MODELOS_SONDA = '1';
+  process.env.CODEX_FALSO_MODELOS = JSON.stringify([cx('gpt-9', 'GPT-9', ['low', 'high', 'max'], true), cx('gpt-8', 'GPT-8', ['low', 'medium'], false)]);
+  const app = await abrirApp({ config: { mostrarBichinho: false } });
+  t.after(() => { delete process.env.ORQ_MODELOS_SONDA; delete process.env.CODEX_FALSO_MODELOS; return app.fechar(); });
+  await app.esperar('!!window.__orqTeste');
+  const id = await app.avaliar("window.orq.conversa.nova({ pasta: null, motor: 'codex' })");
+  await app.avaliar(`window.__orqTeste.trocar(${JSON.stringify(id)})`);
+  await app.avaliar("document.getElementById('botao-modelo').click()");
+  await app.esperar("/GPT-9/.test(document.getElementById('opcoes-modelo').textContent)", 15000);
+  assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#menu-modelo [data-modelo]')].map((b) => b.dataset.modelo)"), ['gpt-9', 'gpt-8', '']);
+  assert.ok(await app.avaliar("document.getElementById('grupo-subagentes').hidden"));
+  await app.avaliar("document.querySelector('[data-modelo=gpt-9]').click()");
+  await app.esperar("document.getElementById('info-modelo').textContent === 'GPT-9'", 5000);
+  if (await app.avaliar("document.getElementById('menu-modelo').hidden")) await app.avaliar("document.getElementById('botao-modelo').click()");
+  assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#opcoes-esforco [data-esforco]')].map((b) => b.dataset.esforco)"), ['low', 'high', 'max']);
+  assert.strictEqual(await app.avaliar("document.querySelector('[data-modelo=gpt-9]').getAttribute('aria-checked')"), 'true');
+  assert.deepStrictEqual(app.erros, []);
+});

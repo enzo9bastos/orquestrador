@@ -114,6 +114,33 @@ test('codex: uma rodada inteira com o Codex falso', async (t2) => {
   c.parar();
 });
 
+test('codex: o modelo escolhido vai no próximo turno, sem reiniciar; "Padrão do Codex" volta uma vez; "Máximo" vai como max a quem aceita', async () => {
+  const turnosDe = () => recebidos().filter((x) => x.method === 'turn/start').map((x) => x.params);
+  const c = new conversa._Conversa({ id: 'cmod', titulo: 'M', motor: 'codex' });
+  try {
+    assert.strictEqual(new conversa._Conversa({ id: 'cmod2', titulo: 'M', motor: 'codex', modelo: 'opus' }).modeloEscolhido, null, 'escolha do Claude não vai ao Codex');
+    c.iniciar();
+    await ate(() => c.info.modelo === 'gpt-falso');
+    const pid = c.proc.pid;
+    assert.strictEqual(c.configurar({ modelo: 'claude-opus-5-6' }), false, 'modelo do Claude não serve ao Codex');
+    assert.strictEqual(c.configurar({ modelo: 'gpt-5.6-luna', esforco: 'max' }), true);
+    assert.deepStrictEqual([c.info.modelo, c.info.modeloEscolhido], ['gpt-5.6-luna', 'gpt-5.6-luna']);
+    const mandarE = async (t) => { const n = turnosDe().length; c.mandar(t); await ate(() => turnosDe().length > n);
+      await ate(() => c.pendentes.size); // o Codex falso pergunta algo em todo turno: responder encerra
+      c.responder([...c.pendentes.keys()][0], { permitir: true, respostas: { 'Qual cor?': 'Verde' } });
+      await ate(() => !c.info.ocupado);
+      return turnosDe().at(-1); };
+    let p = await mandarE('um');
+    assert.deepStrictEqual([p.model, p.effort, c.proc.pid], ['gpt-5.6-luna', 'max', pid]);
+    assert.strictEqual(c.configurar({ modelo: null }), true);
+    p = await mandarE('dois');
+    assert.strictEqual(p.model, 'gpt-6-luna', 'o Codex guarda o último pedido: volta ao padrão por extenso');
+    await ate(() => c.voltarModelo === null);
+    p = await mandarE('três');
+    assert.ok(!('model' in p), 'depois, manda a configuração do Codex');
+  } finally { c.parar(); }
+});
+
 test('codex: retomar traz o histórico; conversa sumida começa outra e guarda a velha', async () => {
   const velha = new conversa._Conversa({ id: 'cv', titulo: 'V', motor: 'codex', sessao: 'th-velho' });
   velha.iniciar();

@@ -18,6 +18,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
+const modelos = require('./modelos');
 const { spawn } = require('child_process');
 const permSempre = require('./permissao-sempre');
 const elicitacao = require('./elicitacao');
@@ -31,6 +32,11 @@ const AVISO_POLITICA = 'O app só abre o Codex com a política dele (pergunta an
 const ARGS = ['app-server', '--enable', 'default_mode_request_user_input', '-c', 'suppress_unstable_features_warning=true'];
 // Esforços que o Codex aceita; o "Máximo" do app vira o maior dele.
 const ESFORCO = { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'xhigh' };
+// "Máximo" só vai como max ao modelo que o Codex diz que aceita; nos outros, xhigh.
+function esforcoDoTurno(c) {
+  const m = modelos.codex.achar(c.info.modelo);
+  return c.esforco === 'max' && m && m.esforcos.includes('max') ? 'max' : ESFORCO[c.esforco] || null;
+}
 // /init do Codex: o app-server não entende "/init"; a TUI manda este pedido
 // (texto do próprio Codex 0.167.1, conferido no binário; Apache-2.0).
 const PROMPT_INIT = `Generate a file named AGENTS.md that serves as a contributor guide for this repository.
@@ -416,7 +422,7 @@ function iniciar(c, { comando, cwd, env, ctx }) {
         c.eventos = eventosDoHistorico(t.turns);
         c.enviar('conversa:tudo', c.estado());
       }
-      c.info.modelo = r.model || c.info.modelo;
+      c.info.modelo = c.modeloEscolhido || c.voltarModelo || r.model || c.info.modelo;
       c.info.pasta = r.cwd || cwd;
       if (r.reasoningEffort && !c.esforco) c.info.esforco = r.reasoningEffort;
       c.avisarInfo();
@@ -576,8 +582,10 @@ function mandar(c, texto, imagens) {
     const input = entradaDoTexto(texto, imagens);
     const comecar = () => {
       const params = { threadId: c.sessao, input };
-      if (c.esforco) params.effort = ESFORCO[c.esforco] || null;
-      return rpc.pedir('turn/start', params).then((r) => { if (r && r.turn) rpc.turno = r.turn.id; });
+      const modelo = c.modeloEscolhido || c.voltarModelo;
+      if (modelo) params.model = modelo;
+      if (c.esforco) params.effort = esforcoDoTurno(c);
+      return rpc.pedir('turn/start', params).then((r) => { if (!c.modeloEscolhido && c.voltarModelo === modelo) c.voltarModelo = null; if (r && r.turn) rpc.turno = r.turn.id; });
     };
     const falhou = (e) => {
       if (!rpc.turno) { c.info.ocupado = false; c.avisarInfo(); }

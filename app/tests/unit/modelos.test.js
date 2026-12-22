@@ -37,3 +37,15 @@ test('pergunta ao Claude, guarda e diz se mudou; Claude que não responde deixa 
   assert.strictEqual(await modelos.atualizar({ comando: '/nao/existe', env }), false);
   assert.strictEqual(modelos.idDe('opus'), 'claude-opus-9-1');
 });
+
+// Pedido de 2026-12-22: "se o chat rodar no codex ele precisa puxar os modelos do codex".
+test('codex: pergunta a lista ao app-server; o padrão é o da configuração dele; escondido fica de fora', async () => {
+  const cx = (id, extra = {}) => ({ id, model: id, displayName: id.toUpperCase(), hidden: false, isDefault: false, supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'max' }], ...extra });
+  const env = { ...process.env, CODEX_FALSO_LOG: path.join(process.env.HOME, 'codex.log'), CODEX_FALSO_MODELOS: JSON.stringify([cx('gpt-9', { isDefault: true }), cx('gpt-falso'), cx('gpt-oculto', { hidden: true })]) };
+  assert.ok(modelos.codex.tem('gpt-6-luna'), 'antes da resposta, a lista de fábrica');
+  assert.strictEqual(await modelos.codex.atualizar({ comando: path.join(__dirname, 'codex-falso.js'), env }), true);
+  assert.deepStrictEqual(modelos.codex.lista().map((x) => [x.chave, x.nome, x.padrao, x.esforcos]), [['gpt-9', 'GPT-9', false, ['low', 'max']], ['gpt-falso', 'GPT-FALSO', true, ['low', 'max']]]);
+  assert.ok(!modelos.tem('gpt-9'), 'uma lista não entra na outra');
+  assert.ok(!fs.readFileSync(env.CODEX_FALSO_LOG, 'utf8').includes('thread/start'), 'perguntar não abre conversa');
+  assert.strictEqual(modelos.codex.traduzir({ data: [] }), null);
+});

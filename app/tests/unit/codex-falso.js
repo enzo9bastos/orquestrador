@@ -76,6 +76,8 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => {
     case 'skills/list': return ok({ data: [{ cwd: '/casa', skills: [{ name: 'rodada-x' }] }] });
     case 'hooks/list': return ok({ data: [] });
     case 'config/read': return ok({ config: { model: 'gpt-falso' } });
+    // A lista de modelos (o formato do 0.167.1): $CODEX_FALSO_MODELOS (JSON) ou só o da configuração.
+    case 'model/list': return ok({ data: process.env.CODEX_FALSO_MODELOS ? JSON.parse(process.env.CODEX_FALSO_MODELOS) : [{ id: 'gpt-falso', model: 'gpt-falso', displayName: 'GPT Falso', hidden: false, isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'high' }] }], nextCursor: null });
     case 'thread/backgroundTerminals/list':
       if (!experimental) return semCapacidade(d);
       return ok({ data: [{ itemId: 'it1', processId: 'p1', command: 'npm run dev', cwd: '/casa', osPid: 4242, cpuPercent: 0.5, rssKb: 1024 }], nextCursor: null });

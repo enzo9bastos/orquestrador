@@ -1247,11 +1247,13 @@
 
   // --- barra de informações ----------------------------------------------
   // Os modelos que o Claude oferece: { chave, id, nome, antigo, rapido, esforcos } (modelos.js).
-  let catalogo = [];
+  // Um catálogo por motor; catalogo é o da conversa na tela.
+  let catalogos = { claude: [], codex: [] };
+  const doMotor = (i) => catalogos[i && i.motor === 'codex' ? 'codex' : 'claude'];
   const nomeModelo = (m) => {
     if (!m) return '—';
     if (m === 'opusplan') return 'Opus + Sonnet';
-    const c = catalogo.find((y) => y.id === m);
+    const c = [...catalogos.claude, ...catalogos.codex].find((y) => y.id === m);
     if (c) return c.nome;
     const x = m.match(/claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/);
     return x ? `${x[1][0].toUpperCase()}${x[1].slice(1)} ${x[2]}${x[3] ? `.${x[3]}` : ''}` : m;
@@ -1526,7 +1528,7 @@
     $('info-modelo').textContent = nomeModelo(i.modelo);
     desenharEsforco(i.esforco);
     infoAtual = i;
-    const comRapido = catalogo.some((x) => x.rapido && x.id === i.modelo);
+    const comRapido = doMotor(i).some((x) => x.rapido && x.id === i.modelo);
     $('selo-rapido').hidden = !(i.rapido === true && comRapido);
     if (!$('menu-modelo').hidden) { const foco = document.activeElement && (document.activeElement.dataset.passo || document.activeElement.dataset.chave); desenharMenu(); const el = foco && $('menu-modelo').querySelector(`[data-passo="${foco}"], [data-chave="${foco}"]`); if (el && !el.disabled) el.focus(); }
     const janela = i.janela || null;
@@ -1555,11 +1557,11 @@
       ? `<span class="nivel">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= x[2] ? 'cheio' : ''}"></i>`).join('')}</span>${x[1]}`
       : 'padrão';
   }
-  // Os níveis de esforço que o modelo de agora aceita (o Codex não tem o "Máximo").
+  // Os níveis de esforço que o modelo de agora aceita (um modelo desconhecido do Codex fica sem o "Máximo").
   function niveisDoModelo() {
-    if (infoAtual.motor === 'codex') return ESFORCOS.filter(([k]) => k !== 'max');
-    const x = catalogo.find((y) => y.id === infoAtual.modelo);
-    return x ? ESFORCOS.filter(([k]) => x.esforcos.includes(k)) : ESFORCOS;
+    const x = doMotor(infoAtual).find((y) => (infoAtual.modelo ? y.id === infoAtual.modelo : y.padrao));
+    if (x) return ESFORCOS.filter(([k]) => x.esforcos.includes(k));
+    return infoAtual.motor === 'codex' ? ESFORCOS.filter(([k]) => k !== 'max') : ESFORCOS;
   }
   // Modelo dos subagentes (os ajudantes que o Claude abre dentro da conversa).
   function desenharSubagentes(codex) {
@@ -1567,7 +1569,7 @@
     $('grupo-subagentes').hidden = codex;
     if (document.activeElement === s) return; // aberto pela pessoa: não mexe na lista
     const op = (x) => `<option value="${esc(x.chave)}" data-sem-traducao>${esc(x.nome)}</option>`;
-    const l = catalogo.filter((x) => x.chave !== 'opusplan');
+    const l = catalogos.claude.filter((x) => x.chave !== 'opusplan');
     const fora = infoAtual.modeloSub && !l.some((x) => x.chave === infoAtual.modeloSub) ? [{ chave: infoAtual.modeloSub, nome: nomeModelo(infoAtual.modeloSub) }] : [];
     s.innerHTML = `<option value="">Igual ao da conversa</option>${[...fora, ...l.filter((x) => !x.antigo)].map(op).join('')}<optgroup label="Outros modelos">${l.filter((x) => x.antigo).map(op).join('')}</optgroup>`;
     s.value = infoAtual.modeloSub || '';
@@ -1579,22 +1581,21 @@
     if (ok === false) { aviso('O modelo dos subagentes não mudou.', 'erro'); s.value = infoAtual.modeloSub || ''; }
   });
   function receberModelos(l) {
-    if (!Array.isArray(l) || !l.length) return;
-    catalogo = l;
+    if (!l || !Array.isArray(l.claude) || !Array.isArray(l.codex)) return;
+    catalogos = l;
     if (infoAtual.modelo) desenharInfo(infoAtual); else if (!$('menu-modelo').hidden) desenharMenu();
   }
   if (C.modelos) { C.modelos().then(receberModelos).catch(() => {}); C.aoMudarModelos(receberModelos); }
   function desenharMenu() {
     const m = infoAtual.modelo || '';
     const codex = infoAtual.motor === 'codex';
-    // O Codex usa o modelo da configuração dele; aqui só o esforço muda.
+    const catalogo = doMotor(infoAtual);
     // A marca segue a escolha; sem escolha (o padrão da conta), o modelo em uso.
-    const marcado = (x) => (infoAtual.modeloEscolhido ? x.chave === infoAtual.modeloEscolhido : !!x.id && x.id === m);
+    const marcado = (x) => (infoAtual.modeloEscolhido ? x.chave === infoAtual.modeloEscolhido : !!x.id && (m ? x.id === m : !!x.padrao));
     const primeiro = catalogo.find(marcado);
-    const opcao = (x) => { const k = esc(x.chave), nome = esc(x.nome), sim = x === primeiro; return `<button type="button" role="menuitemradio" data-modelo="${k}" aria-checked="${sim}" aria-pressed="${sim}"><span class="marca-radio"></span><span class="opcao-texto"><span>${nome}</span></span><span class="nome-tecnico" data-sem-traducao>${x.tecnico || (x.antigo ? '' : k)}</span></button>`; };
-    $('opcoes-modelo').innerHTML = codex
-      ? '<p class="popup-nota">O Codex usa o modelo da configuração dele (~/.codex/config.toml).</p>'
-      : catalogo.filter((x) => !x.antigo).map(opcao).join('');
+    const opcao = (x) => { const k = esc(x.chave), nome = esc(x.nome), sim = x === primeiro; return `<button type="button" role="menuitemradio" data-modelo="${k}" aria-checked="${sim}" aria-pressed="${sim}"><span class="marca-radio"></span><span class="opcao-texto"><span>${nome}</span></span><span class="nome-tecnico" data-sem-traducao>${x.tecnico || (x.antigo || codex ? '' : k)}</span></button>`; };
+    $('opcoes-modelo').innerHTML = [...catalogo.filter((x) => !x.antigo),
+      ...(codex ? [{ chave: '', id: null, nome: 'Padrão do Codex', tecnico: 'config.toml' }] : [])].map(opcao).join('');
     $('titulo-modelo').textContent = ehOrquestrador() ? 'Modelo do orquestrador' : 'Modelo desta conversa';
     // "Outros modelos" fica recolhido; abre sozinho se o modelo de agora for um de lá.
     const outros = [...catalogo.filter((x) => x.antigo), { chave: '', id: null, nome: 'Padrão da conta', tecnico: 'default' }];
@@ -1632,7 +1633,7 @@
     const abrir = $('menu-modelo').hidden;
     fecharMenuUso(); fecharMenuModo(); fecharMenuMais();
     if (abrir) {
-      // Lista velha: o app pergunta ao Claude por trás, e o menu muda se vier modelo novo.
+      // Lista velha: o app pergunta ao Claude e ao Codex por trás, e o menu muda se vier modelo novo.
       if (C.modelos) C.modelos().then(receberModelos).catch(() => {});
       desenharMenu();
       // Posição fixa na janela: a barra corta o que passa dela (overflow), e o

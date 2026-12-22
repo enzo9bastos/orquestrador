@@ -126,6 +126,7 @@
       { "id": "metodo:thread/name/set", "tipo": "metodo", "depende": true, "onde": "comandos-tela.js /rename", "metodo": "thread/name/set", "params": { "threadId": "$thread", "name": "contrato-cli" }, "campos": [] },
       { "id": "metodo:thread/list", "tipo": "metodo", "depende": true, "onde": "comandos-tela.js /resume", "metodo": "thread/list", "params": { "threadId": "$thread", "limit": 40 },
         "campos": ["data[]", "data[].id", "data[].name|data[].preview?", "data[].updatedAt|data[].createdAt?"] },
+      { "id": "metodo:model/list", "tipo": "metodo", "depende": true, "onde": "modelos.js perguntarCodex()", "metodo": "model/list", "params": {}, "campos": ["data[]", "data[].model", "data[].displayName", "data[].isDefault", "data[].hidden", "data[].supportedReasoningEfforts[].reasoningEffort"] },
       { "id": "metodo:config/read", "tipo": "metodo", "depende": true, "onde": "comandos-tela.js /debug-config", "metodo": "config/read", "params": { "threadId": "$thread" }, "campos": [] },
       { "id": "metodo:skills/list", "tipo": "metodo", "depende": true, "onde": "comandos-tela.js /skills", "metodo": "skills/list", "params": { "threadId": "$thread" }, "campos": ["data[]"] },
       { "id": "metodo:hooks/list", "tipo": "metodo", "depende": true, "onde": "comandos-tela.js /hooks", "metodo": "hooks/list", "params": { "threadId": "$thread" }, "campos": ["data[]"] },
@@ -144,7 +145,7 @@
         "esquemaResposta": "ThreadResumeResponse", "campos": ["thread.id", "thread.turns[].startedAt?", "thread.turns[].items[]", "model?", "cwd?"] },
       { "id": "metodo:thread/archive", "tipo": "metodo", "depende": true, "onde": "comandos-tela.js /archive", "metodo": "thread/archive", "params": { "threadId": "$thread" }, "campos": [] },
       { "id": "metodo:turn/start", "tipo": "metodo", "depende": true, "vivo": false, "porque": "chama o modelo", "onde": "conversa-codex.js mandar()",
-        "metodo": "turn/start", "params": { "threadId": "$thread", "effort": "high", "input": [
+        "metodo": "turn/start", "params": { "threadId": "$thread", "model": "gpt-6-luna", "effort": "high", "input": [
           { "type": "skill", "name": "x", "path": "/x/SKILL.md" }, { "type": "image", "url": "data:image/png;base64,AAAA" }, { "type": "text", "text": "x", "text_elements": [] }] },
         "campos": ["turn.id"] },
       { "id": "metodo:turn/steer", "tipo": "metodo", "depende": true, "vivo": false, "porque": "chama o modelo", "onde": "conversa-codex.js mandar()",

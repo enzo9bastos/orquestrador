@@ -468,6 +468,8 @@ class Conversa {
     // Volta pendente: { de: sessão original, ate: uuid }. Vale até a 1ª
     // resposta da sessão nova; fechar o app antes disso refaz a volta.
     this.volta = volta && volta.de ? volta : null;
+    // A escolha guardada é de um motor só: a do Claude nunca vai ao Codex, nem o contrário.
+    if (modelo && modelos.codex.tem(modelo) !== (this.motor === 'codex')) modelo = null;
     this.modeloEscolhido = modelo; // null = o padrão do Claude
     this.modeloSub = typeof modeloSub === 'string' && modeloSub ? modeloSub : null; // subagentes; null = igual à conversa
     this.esforco = esforco;
@@ -529,7 +531,7 @@ class Conversa {
     this.historico = null; // de onde veio o histórico mostrado e até onde foi lido (carregarAnteriores)
     this.pendentes = new Map(); // request_id → control_request ainda sem resposta
     this.visto = { texto: false, midia: false, cobrou: false }; // o que o usuário viu nesta vez (perguntaSemMostrar)
-    this.info = { motor: this.motor, modelo: this.motor === 'codex' ? null : modelo ? emUso(modelo) : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false };
+    this.info = { motor: this.motor, modelo: this.motor === 'codex' ? modelo : modelo ? emUso(modelo) : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false };
   }
 
   // O orquestrador segue a IA escolhida na configuração. Só troca parado:
@@ -543,8 +545,8 @@ class Conversa {
     this.sessao = this.sessoesMotor[quer] || null;
     delete this.sessoesMotor[quer];
     this.volta = null;
-    this.modeloEscolhido = quer === 'codex' ? null : this.modeloEscolhido;
-    Object.assign(this.info, { motor: quer, modelo: quer === 'codex' ? null : this.modeloEscolhido ? emUso(this.modeloEscolhido) : modeloPadrao(), esforco: this.esforco || (quer === 'codex' ? null : esforcoPadrao()), contexto: null, janela: null, uso5h: null, uso7d: null, rotuloLongo: null });
+    this.modeloEscolhido = null; // a escolha é de um motor só: o outro não conhece o modelo
+    Object.assign(this.info, { motor: quer, modelo: quer === 'codex' ? null : modeloPadrao(), esforco: this.esforco || (quer === 'codex' ? null : esforcoPadrao()), contexto: null, janela: null, uso5h: null, uso7d: null, rotuloLongo: null });
     gravarLista();
   }
 
@@ -1462,10 +1464,17 @@ class Conversa {
   // a próxima subida.
   configurar({ modelo, esforco, modeloSub }) {
     if (this.motor === 'codex') {
-      // O Codex usa o modelo da configuração dele; o esforço vai a cada turno
-      // (sem reiniciar).
-      if (modelo || modeloSub) return false;
+      // O modelo e o esforço vão a cada turno (sem reiniciar). Sem escolha, o da configuração
+      // do Codex; ao desfazer uma escolha, o próximo turno pede o padrão uma vez, porque o
+      // Codex continua no último modelo pedido.
+      if (modeloSub || (modelo && !modelos.codex.tem(modelo))) return false;
       if (esforco !== undefined) { if (esforco && !codex.ESFORCO[esforco]) return false; this.esforco = esforco || null; }
+      if (modelo !== undefined && (modelo || null) !== this.modeloEscolhido) {
+        const padrao = (modelos.codex.lista().find((x) => x.padrao) || {}).id || null;
+        this.voltarModelo = modelo ? null : padrao;
+        this.modeloEscolhido = modelo || null;
+        this.info.modelo = modelo || padrao || this.info.modelo;
+      }
       this.info.esforco = this.esforco;
       gravarLista();
       this.avisarInfo();
@@ -1974,7 +1983,7 @@ async function ramificar(id, primeira = '') {
     const r = await c.codex('thread/fork', {});
     const tid = (r && r.thread && r.thread.id) || (r && r.threadId);
     if (!tid) throw new Error('o Codex não devolveu a conversa nova');
-    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, motor: 'codex', sessao: tid, pasta: c.pasta });
+    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, motor: 'codex', sessao: tid, pasta: c.pasta, modelo: c.modeloEscolhido });
   } else {
     const de = c.sessao || (c.volta && c.volta.de);
     if (!de) throw new Error('esta conversa ainda não começou: não há o que copiar');
