@@ -1586,7 +1586,20 @@
     if (infoAtual.modelo) desenharInfo(infoAtual); else if (!$('menu-modelo').hidden) desenharMenu();
   }
   if (C.modelos) { C.modelos().then(receberModelos).catch(() => {}); C.aoMudarModelos(receberModelos); }
+  // Redesenhar com o menu aberto (a lista nova chegou, o Claude respondeu) não tira o foco de quem
+  // anda pelas setas nem fecha os "Outros modelos" que a pessoa abriu.
   function desenharMenu() {
+    const el = $('menu-modelo').contains(document.activeElement) ? document.activeElement : null;
+    const dado = el && ['modelo', 'chave', 'esforco', 'passo'].find((k) => k in el.dataset);
+    const aberto = !$('menu-modelo').hidden && !!document.querySelector('#outros-modelos details[open]');
+    montarMenu();
+    const outros = document.querySelector('#outros-modelos details');
+    if (aberto && outros) outros.open = true;
+    if (!el || el.isConnected) return;
+    const mesmo = dado ? [...$('menu-modelo').querySelectorAll(`[data-${dado}]`)].find((x) => x.dataset[dado] === el.dataset[dado]) : el.matches('summary') && outros && outros.querySelector('summary');
+    if (mesmo) mesmo.focus({ preventScroll: true });
+  }
+  function montarMenu() {
     const m = infoAtual.modelo || '';
     const codex = infoAtual.motor === 'codex';
     const catalogo = doMotor(infoAtual);

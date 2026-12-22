@@ -1,4 +1,4 @@
-// Área: conversa (ditado: falar em vez de escrever; plano de voz, V2)
+// Área: conversa (ditado: falar em vez de escrever; plano de voz, V2) [sozinho]
 // Pedido de 24/11: "ao invés de eu escrever eu falo, ele transcreve em tempo real e aí mando a
 // mensagem". O microfone ao lado do enviar (ou o atalho) liga; o texto aparece na caixa enquanto
 // a pessoa fala, onde o cursor estava; quem envia é ela. O microfone e o motor de voz são

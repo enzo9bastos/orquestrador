@@ -141,6 +141,16 @@ test('menu de modelo completo', async (t) => {
     await fechar();
   });
 
+  // Visto na publicação de 2026-12-22: a lista chegava depois de o menu abrir e o foco se perdia.
+  await t.test('o menu redesenhado com o foco nele não perde o lugar nem fecha os "Outros modelos"', async () => {
+    await abrir();
+    await app.avaliar("document.querySelector('#outros-modelos details').open = true; document.querySelector('#menu-modelo [data-modelo=sonnet]').focus()");
+    await app.avaliar("window.orq.conversa.configurar('orquestrador', { esforco: 'high' })");
+    await app.esperar("document.querySelector('#opcoes-esforco [data-esforco=high]').getAttribute('aria-pressed') === 'true'", 5000);
+    assert.deepStrictEqual(await app.avaliar("[document.activeElement.dataset.modelo, document.querySelector('#outros-modelos details').open]"), ['sonnet', true]);
+    await fechar();
+  });
+
   await t.test('sem erros na tela', () => assert.deepStrictEqual(app.erros, []));
 });
 
