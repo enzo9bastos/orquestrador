@@ -4,6 +4,14 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.3 (2026-12-22)
+
+- The model menu now comes from the installed Claude Code: new models show up on their own, with older versions under "Other models"
+- "Opus", "Sonnet", "Haiku" and "Fable" always mean the newest version (Opus 5.6 and Sonnet 5.6 today)
+- Choose the model of the subagents separately from the model of the conversation, without restarting it
+- Effort levels and fast mode follow what each model supports
+- "+ New conversation" moved to the left column, right above the list of conversations, and its window opens there
+
 ## 0.29.2 (2026-12-14)
 
 ## Text to copy is no longer treated as a terminal command
