@@ -84,7 +84,7 @@ const sai = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 log({ args: process.argv.slice(2) });
 // O app liga os pontos de volta dos arquivos por uma variável (plano 7.1). Cada subida anota, num
 // arquivo à parte ($CLAUDE_FALSO_LOG.ambiente; o registro principal não muda), se ela veio.
-if (process.env.CLAUDE_FALSO_LOG) fs.appendFileSync(`${process.env.CLAUDE_FALSO_LOG}.ambiente`, JSON.stringify({ pontosDeVolta: process.env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING || null }) + '\n');
+if (process.env.CLAUDE_FALSO_LOG) fs.appendFileSync(`${process.env.CLAUDE_FALSO_LOG}.ambiente`, JSON.stringify({ pontosDeVolta: process.env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING || null, ...(process.env.CLAUDE_CODE_SUBAGENT_MODEL ? { subagentes: process.env.CLAUDE_CODE_SUBAGENT_MODEL, forcar: process.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE } : {}) }) + '\n');
 
 const args = process.argv.slice(2);
 const arg = (nome) => { const i = args.indexOf(nome); return i >= 0 ? args[i + 1] : null; };
@@ -109,7 +109,9 @@ const texto = (t) => sai({ type: 'assistant', message: { role: 'assistant', cont
 const fim = (result = 'ok') => sai({ type: 'result', subtype: 'success', is_error: false, duration_ms: 5, result, session_id: SESSAO });
 // Como o Claude de verdade: opusplan é um apelido. O que ele informa (no init e na resposta ao
 // set_model) é o modelo em uso no momento: Opus no modo plano, Sonnet fora dele.
-const emUso = (m) => (m === 'opusplan' ? (modo === 'plan' ? 'claude-opus-5-5' : 'claude-sonnet-5-5') : m);
+// "opus", "sonnet"… também: ele informa o modelo mais novo da família.
+const APELIDOS = { opus: 'claude-opus-5-6', sonnet: 'claude-sonnet-5-6', haiku: 'claude-haiku-5-5', fable: 'claude-fable-5-2' };
+const emUso = (m) => (m === 'opusplan' ? (modo === 'plan' ? APELIDOS.opus : APELIDOS.sonnet) : APELIDOS[m] || m);
 const init = () => sai({ type: 'system', subtype: 'init', session_id: SESSAO, model: emUso(modelo), permissionMode: modo, cwd: process.cwd(), slash_commands: COMANDOS, claude_code_version: VERSAO, tools: ['Bash', 'Read'], mcp_servers: [{ name: 'falso-mcp', status: 'connected' }] });
 const HOME = require('os').homedir();
 // Respostas dos pedidos de controle dos comandos do "/".
@@ -218,6 +220,8 @@ leitor.on('line', (l) => {
       if (/marcação/.test(q)) return responde(d, { response: 'O arquivo é `config.json`.\n\n- fica na **raiz**\n- tem 3 chaves\n\n```sh\ncat config.json\n```', synthetic: false });
       return responde(d, { response: normal, synthetic: false });
     }
+    // A lista de modelos (o formato do 2.1.355), só com $CLAUDE_FALSO_MODELOS (JSON).
+    if (r.subtype === 'initialize' && process.env.CLAUDE_FALSO_MODELOS) return responde(d, { commands: [], models: JSON.parse(process.env.CLAUDE_FALSO_MODELOS) });
     if (r.subtype === 'set_model') {
       if (process.env.CLAUDE_FALSO_RECUSA_MODELO) return sai({ type: 'control_response', response: { subtype: 'error', request_id: d.request_id, error: process.env.CLAUDE_FALSO_RECUSA_MODELO } });
       modelo = r.model || 'claude-falso-1-0'; return responde(d, { model: emUso(modelo) });

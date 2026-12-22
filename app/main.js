@@ -500,6 +500,15 @@ ipcMain.handle('conversa:voltarComArquivos', async (_e, id, ordemDoFim, texto, e
   } catch (e) { return { ok: false, erro: e.message }; }
 });
 ipcMain.handle('conversa:configurar', (_e, id, o) => conversa.configurar(id, o));
+// Lista de modelos (modelos.js): a tela recebe a guardada na hora; passada a validade, o app
+// pergunta de novo ao Claude por trás e avisa se mudou. Nos testes, só com ORQ_MODELOS_SONDA=1.
+const modelos = require('./modelos');
+async function renovarModelos(sempre = false) {
+  if (process.env.ORQ_APP_TESTE === '1' && process.env.ORQ_MODELOS_SONDA !== '1') return;
+  if (!sempre && !modelos.velha()) return;
+  try { if (await modelos.atualizar({ comando: ias.comando('claude', config.ler().iasCaminhos), env: conversa.ambienteLimpo() })) enviar('conversa:modelos', modelos.lista()); } catch { /* fica a lista que havia */ }
+}
+ipcMain.handle('conversa:modelos', () => { renovarModelos(); return modelos.lista(); });
 ipcMain.handle('conversa:reiniciar', (_e, id, porque) => conversa.reiniciar(id, porque === 'login' ? 'login' : undefined));
 // Conversa nova: a tela pode escolher a pasta e o motor (janela "Nova conversa"). A pasta é
 // conferida no motor (existe, é pasta, caminho de verdade); pasta ruim devolve erro.
@@ -1165,6 +1174,8 @@ function avisarNovidades(r) {
 }
 
 app.whenReady().then(() => {
+  // O Claude pode ter ganhado modelo ou versão desde a última vez: pergunta a cada abertura.
+  setTimeout(() => renovarModelos(true), 4000);
   protocol.handle('orqnota', (req) => {
     try {
       const u = new URL(req.url);

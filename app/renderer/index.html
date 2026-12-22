@@ -59,6 +59,7 @@
       <input id="filtro" type="search" placeholder="Buscar frente" aria-label="Buscar frente">
     </label>
     <div class="secao-titulo secao-conversas"><span>Conversas</span><button type="button" class="botao-texto" id="abrir-anteriores" title="Conversas antigas: buscar, reabrir, arquivar e apagar">Anteriores…</button></div>
+    <button id="nova-conversa" class="botao-nova-conversa" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-nova" title="Abre outra conversa, na pasta e com o motor que você escolher"><span aria-hidden="true">+</span> <span>Nova conversa</span></button>
     <div id="conversas" class="conversas"></div>
     <div id="aviso-lateral" class="aviso-lateral" role="status" aria-live="polite" hidden></div>
     <div class="secao-titulo">Agentes</div>
@@ -93,12 +94,16 @@
               <svg class="ico"><use href="#i-estrela"/></svg><span id="info-modelo">—</span><span class="selo-chip selo-rapido" id="selo-rapido" title="Modo rápido ligado: cobrado à parte, em créditos de uso" hidden>rápido</span>
               <span class="divisor"></span><span id="info-esforco" class="esforco"></span><span class="seta">▾</span></button>
             <div id="menu-modelo" class="menu-modelo menu-do-modelo" role="menu" aria-label="Modelo e esforço" hidden>
-              <div class="menu-titulo">Modelo</div>
+              <div class="menu-titulo" id="titulo-modelo">Modelo</div>
               <div class="menu-opcoes" id="opcoes-modelo"></div>
               <div id="outros-modelos"></div>
               <div id="chaves-modelo"></div>
               <div class="menu-titulo">Esforço</div>
               <div class="linha-esforco" id="opcoes-esforco"></div>
+              <div id="grupo-subagentes">
+                <label class="menu-titulo" for="modelo-subagentes">Modelo dos subagentes</label>
+                <select id="modelo-subagentes" class="campo-config" title="O modelo dos ajudantes que o Claude abre dentro desta conversa"></select>
+              </div>
               <p class="menu-nota">Troca sem reiniciar: o que roda em segundo plano continua. No Claude, só o esforço Máximo reinicia a conversa e encerra o que estiver em segundo plano.</p>
             </div>
           </span>
@@ -126,21 +131,7 @@
           </span>
           <button id="iniciar-rodada" class="botao-texto iniciar-rodada" type="button" title="Manda o comando que abre a rodada ao orquestrador"><span class="rotulo-botao">Iniciar</span><svg class="ico so-icone" viewBox="0 0 16 16"><path d="M5 3.2v9.6L12.5 8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
           <button id="desligar" class="botao-texto perigo" type="button" title="Manda o comando de desligar ao orquestrador: ele encerra a rodada com segurança"><span class="rotulo-botao">Desligar</span><svg class="ico so-icone" viewBox="0 0 16 16"><path d="M8 2.5v5M4.6 4.6a4.8 4.8 0 1 0 6.8 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
-          <span class="seletor-modelo">
-            <button id="nova-conversa" class="botao-texto sem-margem" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-nova" title="Abre outra conversa, na pasta e com o motor que você escolher">+<span class="rotulo-botao"> Nova conversa</span></button>
-            <div id="menu-nova" class="menu-modelo menu-nova" role="dialog" aria-label="Nova conversa" hidden>
-              <div class="menu-titulo">Nova conversa</div>
-              <div class="nova-grupo"><span class="nova-rotulo">Pasta</span>
-                <div id="nova-pastas" class="nova-pastas" role="radiogroup" aria-label="Pasta"></div>
-                <div><button type="button" class="botao secundario" id="nova-escolher">Escolher outra pasta…</button></div>
-              </div>
-              <div class="nova-grupo"><span class="nova-rotulo">Motor</span>
-                <div class="nova-motores"><button type="button" data-motor="claude" aria-pressed="true" data-sem-traducao>Claude</button><button type="button" data-motor="codex" aria-pressed="false" data-sem-traducao>Codex</button></div>
-              </div>
-              <p class="menu-nota nova-aviso" id="nova-aviso" role="status" hidden></p>
-              <div class="nova-acoes"><button type="button" class="botao primario" id="nova-abrir">Abrir conversa</button></div>
-            </div>
-          </span>
+          <button id="nova-conversa-barra" class="botao-texto sem-margem" type="button" aria-haspopup="dialog" aria-controls="menu-nova" title="Nova conversa" aria-label="Nova conversa">+</button>
         </header>
         <div class="mensagens-area">
           <div id="busca-conversa" class="busca-conversa" role="search" hidden>
@@ -406,6 +397,18 @@
   </aside>
 
   <!-- O ⋯ de cada conversa da lista (anteriores-tela.js): abre ao lado da lista. -->
+  <div id="menu-nova" class="menu-modelo menu-nova" role="dialog" aria-label="Nova conversa" hidden>
+    <div class="menu-titulo">Nova conversa</div>
+    <div class="nova-grupo"><span class="nova-rotulo">Pasta</span>
+      <div id="nova-pastas" class="nova-pastas" role="radiogroup" aria-label="Pasta"></div>
+      <div><button type="button" class="botao secundario" id="nova-escolher">Escolher outra pasta…</button></div>
+    </div>
+    <div class="nova-grupo"><span class="nova-rotulo">Motor</span>
+      <div class="nova-motores"><button type="button" data-motor="claude" aria-pressed="true" data-sem-traducao>Claude</button><button type="button" data-motor="codex" aria-pressed="false" data-sem-traducao>Codex</button></div>
+    </div>
+    <p class="menu-nota nova-aviso" id="nova-aviso" role="status" hidden></p>
+    <div class="nova-acoes"><button type="button" class="botao primario" id="nova-abrir">Abrir conversa</button></div>
+  </div>
   <div id="menu-conversa" class="menu-modelo menu-conversa" role="menu" aria-label="Mais ações desta conversa" hidden></div>
 
   <div id="palco-pet" class="pet-palco"></div>

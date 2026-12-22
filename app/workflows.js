@@ -386,11 +386,11 @@ async function perguntarCodex(pedido, modelo) {
 
 // Pela API da Anthropic, com o SDK oficial. Modelos que aceitam a reserva do
 // servidor (outro modelo responde se este recusar) ganham fallbacks: "default".
-const COM_RESERVA = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
+const COM_RESERVA = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5']);
 async function perguntarAnthropic(pedido, modelo, chave) {
   const Anthropic = require('@anthropic-ai/sdk');
   const cliente = new Anthropic({ apiKey: chave, baseURL: process.env.ORQ_WF_ANTHROPIC_URL || undefined, timeout: 600000, maxRetries: 2 });
-  const model = String(modelo || '').trim() || 'claude-opus-5-5';
+  const model = String(modelo || '').trim() || 'claude-opus-5-6';
   const corpo = { model, max_tokens: 16000, messages: [{ role: 'user', content: pedido }] };
   let r;
   try {

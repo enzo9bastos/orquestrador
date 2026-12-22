@@ -13,6 +13,7 @@ const path = require('path');
 const readline = require('readline');
 const { spawn } = require('child_process');
 const config = require('./config');
+const modelos = require('./modelos');
 const ias = require('./ias');
 const codex = require('./conversa-codex');
 const listaComandos = require('./comandos');
@@ -118,13 +119,17 @@ let abrirPagina = () => {};
 // dele: main.js liga isto. tipo: 'pedido' (pergunta/permissão) ou 'resposta'.
 let avisar = () => {};
 
-// Modelos e esforços que o botão da barra oferece.
-// opusplan é um apelido do próprio Claude Code (Opus no modo plano, Sonnet na execução).
-const MODELOS = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5', haiku: 'claude-haiku-5-5', fable: 'claude-fable-5-2', opusplan: 'opusplan' };
+// Os modelos que o botão da barra oferece vêm do Claude (modelos.js). A escolha guardada é a
+// chave: o apelido ("opus" segue sempre o mais novo) ou o id completo de uma versão anterior.
 // Escolha que é um apelido: o Claude informa o modelo EM USO no momento (no init e na resposta
 // ao set_model), e não o apelido. Com opusplan é Opus no modo plano e Sonnet fora dele. A
 // escolha continua sendo o apelido: nem a tela nem o que fica guardado trocam para o modelo em uso.
 const EM_USO_DO_APELIDO = { opusplan: /^claude-(opus|sonnet)-/ };
+// O modelo que a tela mostra para uma escolha, com o que o Claude disse que está em uso.
+const emUso = (chave, dito) => (eDoApelido(chave, dito) ? chave : (dito && dito !== chave ? dito : null) || modelos.idDe(chave) || dito || chave);
+// Modelo dos subagentes: as variáveis do Claude Code. FORCE faz a escolha valer também quando o
+// subagente ou o próprio Claude pede outro modelo. Vazias = igual à conversa.
+const ambienteDosSubagentes = (chave) => ({ CLAUDE_CODE_SUBAGENT_MODEL: chave || '', CLAUDE_CODE_SUBAGENT_MODEL_FORCE: chave ? '1' : '' });
 const eDoApelido = (chave, modelo) => !!(chave && EM_USO_DO_APELIDO[chave] && typeof modelo === 'string' && EM_USO_DO_APELIDO[chave].test(modelo));
 const ESFORCOS = ['low', 'medium', 'high', 'xhigh', 'max'];
 // Modo de permissão com que o app sobe o Claude. Num reinício, vale o modo
@@ -186,7 +191,7 @@ const AVISO_FUNDO = 'O que estiver rodando em segundo plano (tarefas, Monitor, s
 function modeloPadrao() {
   try {
     const m = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude', 'settings.json'), 'utf8')).model;
-    return MODELOS[m] || m || null;
+    return modelos.idDe(m) || m || null;
   } catch { return null; }
 }
 function esforcoPadrao() {
@@ -453,7 +458,7 @@ function perguntaSemMostrar(entrada, visto) {
 }
 
 class Conversa {
-  constructor({ id, titulo, sessao = null, orquestrador = false, modelo = null, esforco = null, anteriores = [], volta = null, motor = 'claude', sessoesMotor = {}, modo = null, rapido = null, pastasExtras = [], forkDe = null, rodada = false, pasta = null, semProjeto = false }) {
+  constructor({ id, titulo, sessao = null, orquestrador = false, modelo = null, esforco = null, anteriores = [], volta = null, motor = 'claude', sessoesMotor = {}, modo = null, rapido = null, pastasExtras = [], forkDe = null, rodada = false, pasta = null, semProjeto = false, modeloSub = null }) {
     // Motor: quem conduz a conversa por trás ('claude' ou 'codex'). A do
     // orquestrador segue a "IA do orquestrador" da configuração; trocar de
     // motor guarda a conversa do anterior em sessoesMotor e retoma a do novo.
@@ -464,6 +469,7 @@ class Conversa {
     // resposta da sessão nova; fechar o app antes disso refaz a volta.
     this.volta = volta && volta.de ? volta : null;
     this.modeloEscolhido = modelo; // null = o padrão do Claude
+    this.modeloSub = typeof modeloSub === 'string' && modeloSub ? modeloSub : null; // subagentes; null = igual à conversa
     this.esforco = esforco;
     // Modo de permissão vivo (o que o Claude disse no init ou no system/status).
     this.modo = typeof modo === 'string' && /^\w+$/.test(modo) ? modo : null;
@@ -523,7 +529,7 @@ class Conversa {
     this.historico = null; // de onde veio o histórico mostrado e até onde foi lido (carregarAnteriores)
     this.pendentes = new Map(); // request_id → control_request ainda sem resposta
     this.visto = { texto: false, midia: false, cobrou: false }; // o que o usuário viu nesta vez (perguntaSemMostrar)
-    this.info = { motor: this.motor, modelo: this.motor === 'codex' ? null : modelo ? MODELOS[modelo] : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false };
+    this.info = { motor: this.motor, modelo: this.motor === 'codex' ? null : modelo ? emUso(modelo) : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false };
   }
 
   // O orquestrador segue a IA escolhida na configuração. Só troca parado:
@@ -538,7 +544,7 @@ class Conversa {
     delete this.sessoesMotor[quer];
     this.volta = null;
     this.modeloEscolhido = quer === 'codex' ? null : this.modeloEscolhido;
-    Object.assign(this.info, { motor: quer, modelo: quer === 'codex' ? null : this.modeloEscolhido ? MODELOS[this.modeloEscolhido] : modeloPadrao(), esforco: this.esforco || (quer === 'codex' ? null : esforcoPadrao()), contexto: null, janela: null, uso5h: null, uso7d: null, rotuloLongo: null });
+    Object.assign(this.info, { motor: quer, modelo: quer === 'codex' ? null : this.modeloEscolhido ? emUso(this.modeloEscolhido) : modeloPadrao(), esforco: this.esforco || (quer === 'codex' ? null : esforcoPadrao()), contexto: null, janela: null, uso5h: null, uso7d: null, rotuloLongo: null });
     gravarLista();
   }
 
@@ -551,13 +557,13 @@ class Conversa {
     if (this.eventos.length > teto) this.eventos = this.eventos.slice(-(teto - 1000));
     this.enviar('conversa:evento', ev);
   }
-  avisarInfo() { this.enviar('conversa:info', this.info); avisarLista(); }
+  avisarInfo() { this.info.modeloEscolhido = this.modeloEscolhido; this.info.modeloSub = this.modeloSub; this.enviar('conversa:info', this.info); avisarLista(); }
 
   argumentos() {
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
       '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', modoDeSubida(this.modo),
       '--append-system-prompt', INSTRUCAO_MIDIA, ...mostrar.argumentos()];
-    if (this.modeloEscolhido) args.push('--model', MODELOS[this.modeloEscolhido]);
+    if (this.modeloEscolhido) args.push('--model', this.modeloEscolhido);
     if (this.esforco) args.push('--effort', this.esforco);
     // Modo rápido: no modo -p o Claude só libera com o fastMode nas flags.
     if (this.rapido !== null) args.push('--settings', JSON.stringify({ fastMode: this.rapido }));
@@ -849,6 +855,7 @@ class Conversa {
     // do ✎) se nasce com esta variável (conferido no 2.1.326). Desligável nas Configurações.
     const env = ambienteLimpo();
     if (config.ler().pontosDeVolta !== false) env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING = '1';
+    if (this.modeloSub) Object.assign(env, ambienteDosSubagentes(this.modeloSub));
     const proc = spawn(ias.comando('claude', config.ler().iasCaminhos), args, { cwd: this.pasta, env, stdio: ['pipe', 'pipe', 'pipe'] });
     this.proc = proc;
     proc.permiteBypass = args.includes(PERMITE_BYPASS);
@@ -916,15 +923,16 @@ class Conversa {
           this.juntarComandos();
         }
         if (d.subtype === 'init') {
-          info.modelo = eDoApelido(this.modeloEscolhido, d.model) ? MODELOS[this.modeloEscolhido] : d.model; info.pasta = d.cwd;
+          info.modelo = emUso(this.modeloEscolhido, d.model); info.pasta = d.cwd;
           this.initInfo = { versao: d.claude_code_version || null, modelo: d.model, pasta: d.cwd, modo: d.permissionMode || null,
             mcp: Array.isArray(d.mcp_servers) ? d.mcp_servers : [], ferramentas: Array.isArray(d.tools) ? d.tools.length : null,
             estilo: d.output_style || null, chave: d.apiKeySource || null, sessao: d.session_id || null };
           if (this.forkDe && !this.volta) { this.forkDe = null; }
           // Quem manda no modelo é o Claude: se o init diz outro dos modelos
           // do botão (ex.: /model digitado), a escolha guardada acompanha.
-          if (this.modeloEscolhido && MODELOS[this.modeloEscolhido] !== d.model && !eDoApelido(this.modeloEscolhido, d.model)) {
-            const k = Object.keys(MODELOS).find((x) => MODELOS[x] === d.model);
+          // Um modelo que a lista ainda não conhece (o "opus" que acabou de ganhar versão) não muda a escolha.
+          if (this.modeloEscolhido && modelos.idDe(this.modeloEscolhido) !== d.model && !eDoApelido(this.modeloEscolhido, d.model)) {
+            const k = modelos.chaveDe(d.model);
             if (k) { this.modeloEscolhido = k; gravarLista(); }
           }
           if (d.permissionMode) this.guardarModo(d.permissionMode);
@@ -1452,23 +1460,25 @@ class Conversa {
   // título). O que ele não aceita ("Máximo", o padrão, ou um Claude que recusa)
   // reinicia com --effort, avisando antes. Com o Claude parado, só guarda para
   // a próxima subida.
-  configurar({ modelo, esforco }) {
+  configurar({ modelo, esforco, modeloSub }) {
     if (this.motor === 'codex') {
       // O Codex usa o modelo da configuração dele; o esforço vai a cada turno
       // (sem reiniciar).
-      if (modelo) return false;
+      if (modelo || modeloSub) return false;
       if (esforco !== undefined) { if (esforco && !codex.ESFORCO[esforco]) return false; this.esforco = esforco || null; }
       this.info.esforco = this.esforco;
       gravarLista();
       this.avisarInfo();
       return true;
     }
-    if (modelo !== undefined && modelo && !MODELOS[modelo]) return false;
+    if (modelo !== undefined && modelo && !modelos.tem(modelo)) return false;
+    if (modeloSub !== undefined && modeloSub && (!modelos.tem(modeloSub) || modeloSub === 'opusplan')) return false;
     if (esforco !== undefined && esforco && !ESFORCOS.includes(esforco)) return false;
     if (modelo !== undefined) {
       if (this.proc) this.pedirModelo(modelo || null);
-      else { this.modeloEscolhido = modelo || null; this.info.modelo = this.modeloEscolhido ? MODELOS[this.modeloEscolhido] : modeloPadrao(); }
+      else { this.modeloEscolhido = modelo || null; this.info.modelo = this.modeloEscolhido ? emUso(this.modeloEscolhido) : modeloPadrao(); }
     }
+    if (modeloSub !== undefined) this.trocarModeloSub(modeloSub || null);
     if (esforco !== undefined) {
       this.esforco = esforco || null;
       this.info.esforco = this.esforco || esforcoPadrao();
@@ -1477,6 +1487,21 @@ class Conversa {
     gravarLista();
     this.avisarInfo();
     return true;
+  }
+
+  // Modelo dos subagentes, ao vivo (vale do próximo subagente em diante; o que já roda continua)
+  // e em toda subida (iniciar). Recusado, volta ao que era.
+  trocarModeloSub(chave) {
+    const antes = this.modeloSub;
+    this.modeloSub = chave;
+    if (!this.proc || antes === chave) return;
+    this.controle('apply_flag_settings', { settings: { env: ambienteDosSubagentes(chave) } }).catch((e) => {
+      if (this.modeloSub !== chave) return;
+      this.modeloSub = antes;
+      gravarLista();
+      this.avisarInfo();
+      this.registrar({ tipo: 'erro', texto: `O Claude não trocou o modelo dos subagentes: ${e.message}` });
+    });
   }
 
   // set_model ao vivo, um pedido por vez: o que for pedido enquanto um espera
@@ -1488,7 +1513,7 @@ class Conversa {
     this.pedidoModelo = { id, chave, ts: Date.now() };
     this.modeloDepois = undefined;
     const request = { subtype: 'set_model' };
-    if (chave) request.model = MODELOS[chave];
+    if (chave) request.model = chave;
     this.escrever({ type: 'control_request', request_id: id, request });
   }
   modeloRespondido(r) {
@@ -1497,7 +1522,7 @@ class Conversa {
     if (r.subtype === 'success') {
       this.modeloEscolhido = chave;
       const dito = r.response && r.response.model;
-      this.info.modelo = (eDoApelido(chave, dito) ? MODELOS[chave] : dito) || (chave ? MODELOS[chave] : modeloPadrao()) || this.info.modelo;
+      this.info.modelo = (chave || dito ? emUso(chave, dito) : modeloPadrao()) || this.info.modelo;
       gravarLista();
       this.avisarInfo();
     } else {
@@ -1832,7 +1857,7 @@ function gravarLista() {
   fs.mkdirSync(CACHE, { recursive: true });
   const lista = [...conversas.values()].map((c) => ({ id: c.id, titulo: c.titulo, sessao: c.sessao, orquestrador: c.orquestrador, modelo: c.modeloEscolhido, esforco: c.esforco, anteriores: c.anteriores, volta: c.volta || undefined, motor: c.motor !== 'claude' ? c.motor : undefined, sessoesMotor: Object.keys(c.sessoesMotor || {}).length ? c.sessoesMotor : undefined, modo: c.modo && c.modo !== MODO_APP ? c.modo : undefined,
     rapido: c.rapido !== null ? c.rapido : undefined, pastasExtras: c.pastasExtras.length ? c.pastasExtras : undefined, forkDe: c.forkDe || undefined, rodada: c.rodada || undefined,
-    pasta: c.pasta !== PASTA ? c.pasta : undefined, semProjeto: c.semProjeto || undefined }));
+    pasta: c.pasta !== PASTA ? c.pasta : undefined, semProjeto: c.semProjeto || undefined, modeloSub: c.modeloSub || undefined }));
   fs.writeFileSync(ARQ_LISTA, JSON.stringify(lista, null, 2) + '\n');
 }
 
@@ -1953,7 +1978,7 @@ async function ramificar(id, primeira = '') {
   } else {
     const de = c.sessao || (c.volta && c.volta.de);
     if (!de) throw new Error('esta conversa ainda não começou: não há o que copiar');
-    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, forkDe: de, modelo: c.modeloEscolhido, esforco: c.esforco, pasta: c.pasta, semProjeto: c.semProjeto });
+    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, forkDe: de, modelo: c.modeloEscolhido, modeloSub: c.modeloSub, esforco: c.esforco, pasta: c.pasta, semProjeto: c.semProjeto });
   }
   conversas.set(nova.id, nova);
   gravarLista();

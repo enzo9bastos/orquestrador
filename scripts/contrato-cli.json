@@ -17,8 +17,8 @@
           "--resume", "11111111-2222-4333-8444-555555555555", "--resume-session-at", "11111111-2222-4333-8444-666666666666", "--fork-session"],
         "stderr": "No conversation found",
         "estatico": ["--resume-session-at", "--fork-session", "--permission-prompt-tool", "--include-partial-messages", "--add-dir"] },
-      { "id": "modelos", "tipo": "estatico", "depende": false, "onde": "conversa.js MODELOS",
-        "estatico": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2", "opusplan"] },
+      { "id": "modelos", "tipo": "estatico", "depende": false, "onde": "modelos.js PADRAO e ambiente dos subagentes (conversa.js)",
+        "estatico": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2", "opusplan", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE"] },
 
       { "id": "controle:set_model (padrão)", "tipo": "controle", "depende": true, "onde": "conversa.js pedirModelo()",
         "pedido": { "subtype": "set_model" }, "campos": ["model?"] },

@@ -352,7 +352,7 @@ test('workflows: Perguntar a uma IA pela API da Anthropic: chave do cofre, model
     const p = pedidos[0];
     assert.strictEqual(p.chave, CHAVE);
     assert.match(p.caminho, /^\/v1\/messages/);
-    assert.strictEqual(p.corpo.model, 'claude-opus-5-5');
+    assert.strictEqual(p.corpo.model, 'claude-opus-5-6');
     assert.strictEqual(p.corpo.fallbacks, 'default');
     assert.match(p.beta, /server-side-fallback-2026-07-01/);
     assert.deepStrictEqual(p.corpo.messages, [{ role: 'user', content: 'classifique' }]);

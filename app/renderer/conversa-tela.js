@@ -1246,11 +1246,15 @@
   }
 
   // --- barra de informações ----------------------------------------------
+  // Os modelos que o Claude oferece: { chave, id, nome, antigo, rapido, esforcos } (modelos.js).
+  let catalogo = [];
   const nomeModelo = (m) => {
     if (!m) return '—';
     if (m === 'opusplan') return 'Opus + Sonnet';
-    const x = m.match(/claude-([a-z]+)-(\d+)-(\d+)/);
-    return x ? `${x[1][0].toUpperCase()}${x[1].slice(1)} ${x[2]}.${x[3]}` : m;
+    const c = catalogo.find((y) => y.id === m);
+    if (c) return c.nome;
+    const x = m.match(/claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/);
+    return x ? `${x[1][0].toUpperCase()}${x[1].slice(1)} ${x[2]}${x[3] ? `.${x[3]}` : ''}` : m;
   };
   // Uma linha do popover de uso (Contexto, 5 h, a janela longa).
   function medidor(el, rotulo, pct, extra = '') {
@@ -1522,7 +1526,7 @@
     $('info-modelo').textContent = nomeModelo(i.modelo);
     desenharEsforco(i.esforco);
     infoAtual = i;
-    const comRapido = [...MODELOS, ...OUTROS_MODELOS].some((x) => x[4] && x[2] === i.modelo);
+    const comRapido = catalogo.some((x) => x.rapido && x.id === i.modelo);
     $('selo-rapido').hidden = !(i.rapido === true && comRapido);
     if (!$('menu-modelo').hidden) { const foco = document.activeElement && (document.activeElement.dataset.passo || document.activeElement.dataset.chave); desenharMenu(); const el = foco && $('menu-modelo').querySelector(`[data-passo="${foco}"], [data-chave="${foco}"]`); if (el && !el.disabled) el.focus(); }
     const janela = i.janela || null;
@@ -1540,13 +1544,9 @@
   }
 
   // --- modelo e esforço (botão da barra) ------------------------------------
-  // [chave, nome, id que o Claude devolve, nome técnico (o apelido do terminal), tem modo rápido]
-  // Conferido na documentação do Claude Code (model-config, fast-mode): os
-  // modelos atuais já têm contexto de 1 milhão, por isso não há interruptor
-  // de "[1m]"; o modo rápido só existe em Opus e Fable.
-  const MODELOS = [['opus', 'Opus 5.5', 'claude-opus-5-5', 'opus', true], ['sonnet', 'Sonnet 5.5', 'claude-sonnet-5-5', 'sonnet', false],
-    ['haiku', 'Haiku 5.5', 'claude-haiku-5-5', 'haiku', false], ['opusplan', 'Opus planeja, Sonnet executa', 'opusplan', 'opusplan', false]];
-  const OUTROS_MODELOS = [['fable', 'Fable 5.2', 'claude-fable-5-2', 'fable', true], ['', 'Padrão da conta', null, 'default', false]];
+  // A lista vem do próprio Claude (catalogo): modelo novo aparece sozinho. Os atuais ficam à
+  // vista; as versões anteriores e o "Padrão da conta", em "Outros modelos". O modo rápido e os
+  // níveis de esforço são os que o Claude diz que cada modelo tem.
   const ESFORCOS = [['low', 'Baixo', 1], ['medium', 'Médio', 2], ['high', 'Alto', 3], ['xhigh', 'Extra alto', 4], ['max', 'Máximo', 5]];
   let infoAtual = {};
   function desenharEsforco(e) {
@@ -1555,24 +1555,62 @@
       ? `<span class="nivel">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= x[2] ? 'cheio' : ''}"></i>`).join('')}</span>${x[1]}`
       : 'padrão';
   }
+  // Os níveis de esforço que o modelo de agora aceita (o Codex não tem o "Máximo").
+  function niveisDoModelo() {
+    if (infoAtual.motor === 'codex') return ESFORCOS.filter(([k]) => k !== 'max');
+    const x = catalogo.find((y) => y.id === infoAtual.modelo);
+    return x ? ESFORCOS.filter(([k]) => x.esforcos.includes(k)) : ESFORCOS;
+  }
+  // Modelo dos subagentes (os ajudantes que o Claude abre dentro da conversa).
+  function desenharSubagentes(codex) {
+    const s = $('modelo-subagentes');
+    $('grupo-subagentes').hidden = codex;
+    if (document.activeElement === s) return; // aberto pela pessoa: não mexe na lista
+    const op = (x) => `<option value="${esc(x.chave)}" data-sem-traducao>${esc(x.nome)}</option>`;
+    const l = catalogo.filter((x) => x.chave !== 'opusplan');
+    const fora = infoAtual.modeloSub && !l.some((x) => x.chave === infoAtual.modeloSub) ? [{ chave: infoAtual.modeloSub, nome: nomeModelo(infoAtual.modeloSub) }] : [];
+    s.innerHTML = `<option value="">Igual ao da conversa</option>${[...fora, ...l.filter((x) => !x.antigo)].map(op).join('')}<optgroup label="Outros modelos">${l.filter((x) => x.antigo).map(op).join('')}</optgroup>`;
+    s.value = infoAtual.modeloSub || '';
+  }
+  $('modelo-subagentes').addEventListener('change', async (ev) => {
+    const s = ev.target;
+    const ok = await C.configurar(ativa, { modeloSub: s.value || null });
+    s.blur();
+    if (ok === false) { aviso('O modelo dos subagentes não mudou.', 'erro'); s.value = infoAtual.modeloSub || ''; }
+  });
+  function receberModelos(l) {
+    if (!Array.isArray(l) || !l.length) return;
+    catalogo = l;
+    if (infoAtual.modelo) desenharInfo(infoAtual); else if (!$('menu-modelo').hidden) desenharMenu();
+  }
+  if (C.modelos) { C.modelos().then(receberModelos).catch(() => {}); C.aoMudarModelos(receberModelos); }
   function desenharMenu() {
     const m = infoAtual.modelo || '';
     const codex = infoAtual.motor === 'codex';
     // O Codex usa o modelo da configuração dele; aqui só o esforço muda.
-    const opcao = ([k, nome, id, tecnico]) => `<button type="button" role="menuitemradio" data-modelo="${k}" aria-checked="${!!id && m === id}" aria-pressed="${!!id && m === id}"><span class="marca-radio"></span><span class="opcao-texto"><span>${nome}</span></span><span class="nome-tecnico" data-sem-traducao>${tecnico}</span></button>`;
+    // A marca segue a escolha; sem escolha (o padrão da conta), o modelo em uso.
+    const marcado = (x) => (infoAtual.modeloEscolhido ? x.chave === infoAtual.modeloEscolhido : !!x.id && x.id === m);
+    const primeiro = catalogo.find(marcado);
+    const opcao = (x) => { const k = esc(x.chave), nome = esc(x.nome), sim = x === primeiro; return `<button type="button" role="menuitemradio" data-modelo="${k}" aria-checked="${sim}" aria-pressed="${sim}"><span class="marca-radio"></span><span class="opcao-texto"><span>${nome}</span></span><span class="nome-tecnico" data-sem-traducao>${x.tecnico || (x.antigo ? '' : k)}</span></button>`; };
     $('opcoes-modelo').innerHTML = codex
       ? '<p class="popup-nota">O Codex usa o modelo da configuração dele (~/.codex/config.toml).</p>'
-      : MODELOS.map(opcao).join('');
+      : catalogo.filter((x) => !x.antigo).map(opcao).join('');
+    $('titulo-modelo').textContent = ehOrquestrador() ? 'Modelo do orquestrador' : 'Modelo desta conversa';
     // "Outros modelos" fica recolhido; abre sozinho se o modelo de agora for um de lá.
-    const emOutros = OUTROS_MODELOS.some((x) => x[2] && x[2] === m);
-    $('outros-modelos').innerHTML = codex ? '' : `<details class="menu-outros"${emOutros ? ' open' : ''}><summary>Outros modelos</summary><div class="menu-opcoes">${OUTROS_MODELOS.map(opcao).join('')}</div></details>`;
-    // Modo rápido: só nos modelos que têm (Opus, Fable).
-    const atual = [...MODELOS, ...OUTROS_MODELOS].find((x) => x[2] && x[2] === m);
-    $('chaves-modelo').innerHTML = !codex && atual && atual[4]
+    const outros = [...catalogo.filter((x) => x.antigo), { chave: '', id: null, nome: 'Padrão da conta', tecnico: 'default' }];
+    const emOutros = !!primeiro && primeiro.antigo;
+    $('outros-modelos').innerHTML = codex ? '' : `<details class="menu-outros"${emOutros ? ' open' : ''}><summary>Outros modelos</summary><div class="menu-opcoes">${outros.map(opcao).join('')}</div></details>`;
+    // Modo rápido: só nos modelos que têm.
+    const atual = catalogo.find((x) => x.id === m);
+    $('chaves-modelo').innerHTML = !codex && atual && atual.rapido
       ? `<div class="menu-separador"></div><button type="button" class="menu-chave" role="menuitemcheckbox" data-chave="rapido" aria-checked="${infoAtual.rapido === true}"><span class="chave-menu"></span><span class="opcao-texto"><span>Modo rápido</span><small>responde mais depressa; cobrado à parte, em créditos de uso</small></span><span class="nome-tecnico" data-sem-traducao>fastMode</span></button>`
       : '';
     // Esforço numa linha: ◂ e ▸ andam um nível (as setas do teclado também); cada barrinha vai direto ao nível dela.
-    const niveis = ESFORCOS.filter(([k]) => !codex || k !== 'max');
+    const niveis = niveisDoModelo();
+    $('opcoes-esforco').hidden = !niveis.length;
+    $('opcoes-esforco').previousElementSibling.hidden = !niveis.length;
+    desenharSubagentes(codex);
+    if (!niveis.length) { $('opcoes-esforco').innerHTML = ''; return; }
     const pos = niveis.findIndex(([k]) => k === infoAtual.esforco);
     const nomeAtual = pos >= 0 ? niveis[pos][1] : 'padrão';
     $('opcoes-esforco').innerHTML = `<button type="button" class="botao-seta" data-passo="-1" aria-label="Menos esforço"${pos === 0 ? ' disabled' : ''}>◂</button>
@@ -1582,7 +1620,7 @@
   }
   // Um nível de esforço para cima ou para baixo (◂ ▸ do menu e ← → do teclado).
   async function passoEsforco(d) {
-    const niveis = ESFORCOS.filter(([k]) => infoAtual.motor !== 'codex' || k !== 'max').map(([k]) => k);
+    const niveis = niveisDoModelo().map(([k]) => k);
     const pos = niveis.indexOf(infoAtual.esforco);
     const novo = niveis[Math.max(0, Math.min(niveis.length - 1, (pos < 0 ? (d > 0 ? -1 : niveis.length) : pos) + d))];
     if (!novo || novo === infoAtual.esforco) return;
@@ -1594,6 +1632,8 @@
     const abrir = $('menu-modelo').hidden;
     fecharMenuUso(); fecharMenuModo(); fecharMenuMais();
     if (abrir) {
+      // Lista velha: o app pergunta ao Claude por trás, e o menu muda se vier modelo novo.
+      if (C.modelos) C.modelos().then(receberModelos).catch(() => {});
       desenharMenu();
       // Posição fixa na janela: a barra corta o que passa dela (overflow), e o
       // menu precisa ficar por cima da conversa.
@@ -1621,7 +1661,7 @@
   });
   // Com o menu aberto: ↑ ↓ andam pelas opções; ← → mudam o esforço (como no terminal).
   document.addEventListener('keydown', (ev) => {
-    if ($('menu-modelo').hidden) return;
+    if ($('menu-modelo').hidden || ev.target === $('modelo-subagentes')) return;
     if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); passoEsforco(ev.key === 'ArrowRight' ? 1 : -1); return; }
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
     ev.preventDefault();

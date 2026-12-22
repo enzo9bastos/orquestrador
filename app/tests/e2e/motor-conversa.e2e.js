@@ -46,8 +46,8 @@ test('motor da conversa na tela', async (t) => {
   await t.test('trocar o modelo pelo menu: set_model, o Claude não reinicia e o chip mostra o modelo confirmado', async () => {
     await app.avaliar("document.getElementById('botao-modelo').click()");
     await app.avaliar("document.querySelector('#opcoes-modelo [data-modelo=sonnet]').click()");
-    await app.esperar("document.getElementById('info-modelo').textContent === 'Sonnet 5.5'", 5000);
-    assert.ok(linhas().some((x) => x.type === 'control_request' && x.request.subtype === 'set_model' && x.request.model === 'claude-sonnet-5-5'));
+    await app.esperar("document.getElementById('info-modelo').textContent === 'Sonnet 5.6'", 5000);
+    assert.ok(linhas().some((x) => x.type === 'control_request' && x.request.subtype === 'set_model' && x.request.model === 'sonnet'));
     assert.strictEqual(subidas(), 1, 'uma subida só: nada de reinício');
     assert.doesNotThrow(() => process.kill(tarefa, 0), 'a tarefa de fundo continua viva');
   });

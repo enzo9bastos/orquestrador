@@ -68,6 +68,31 @@ test('pasta por conversa: janela "Nova conversa", cartão de confiança e a late
     assert.ok(await app.avaliar("document.activeElement === document.getElementById('nova-conversa')"));
   });
 
+  // Pedido de 2026-12-22: na ponta direita da barra a pessoa se perdia.
+  await t.test('o botão fica na coluna da esquerda, em cima da lista, e a janela abre ali; com a coluna recolhida, o "+" da barra faz o mesmo', async () => {
+    const r = await app.avaliar("(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(); const b = q('#nova-conversa'), l = q('#conversas'), c = q('#coluna-agentes'); return { dentro: b.left >= c.left && b.right <= c.right, acima: b.bottom <= l.top + 1 }; })()");
+    assert.deepStrictEqual(r, { dentro: true, acima: true });
+    assert.strictEqual(await app.visivel('#nova-conversa'), 'ok');
+    assert.strictEqual(await app.avaliar("getComputedStyle(document.getElementById('nova-conversa-barra')).display"), 'none');
+    await clicarDeVerdade('#nova-conversa');
+    await app.esperar(NOVA_ABERTA);
+    assert.ok(await app.avaliar("document.getElementById('menu-nova').getBoundingClientRect().left < document.getElementById('coluna-agentes').getBoundingClientRect().right"), 'a janela abre junto do botão');
+    await app.tecla('Escape', 'Escape', 27);
+    await app.esperar(`!(${NOVA_ABERTA})`);
+    await app.avaliar("document.getElementById('alternar-agentes').click()");
+    await app.esperar("document.body.classList.contains('sem-agentes')");
+    await app.espera(400);
+    assert.strictEqual(await app.visivel('#nova-conversa-barra'), 'ok');
+    await clicarDeVerdade('#nova-conversa-barra');
+    await app.esperar(NOVA_ABERTA);
+    assert.ok(await app.avaliar("(() => { const m = document.getElementById('menu-nova').getBoundingClientRect(); return m.right <= innerWidth && m.left >= 0; })()"));
+    await app.tecla('Escape', 'Escape', 27);
+    await app.esperar(`!(${NOVA_ABERTA})`);
+    await app.avaliar("document.getElementById('alternar-agentes').click()");
+    await app.esperar("!document.body.classList.contains('sem-agentes')");
+    await app.espera(400);
+  });
+
   await t.test('confirmar o padrão abre a conversa na pasta pessoal, sem cartão, como antes', async () => {
     await abrirNova();
     await app.avaliar("document.getElementById('nova-abrir').click()");

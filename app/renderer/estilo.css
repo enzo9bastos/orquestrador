@@ -379,6 +379,11 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .menu-do-modelo .menu-opcoes button[aria-checked="true"] { background: var(--claude-suave); color: var(--fg); box-shadow: inset 2px 0 0 var(--claude); }
 .marca-radio { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--fg-4); }
 [aria-checked="true"] > .marca-radio { border-color: var(--claude); background: radial-gradient(circle, var(--claude) 3px, transparent 3.6px); }
+#grupo-subagentes { padding: 0 0 6px; }
+#grupo-subagentes[hidden], .menu-do-modelo .menu-titulo[hidden], .linha-esforco[hidden] { display: none; }
+#grupo-subagentes .menu-titulo { display: block; }
+#modelo-subagentes { width: calc(100% - 12px); margin: 0 6px; }
+.menu-outros > .menu-opcoes { max-height: 210px; overflow-y: auto; }
 .menu-outros > summary { list-style: none; cursor: pointer; padding: 6px 8px; border-radius: var(--r-sm); color: var(--fg-3); font-size: 12px; }
 .menu-outros > summary::-webkit-details-marker { display: none; }
 .menu-outros > summary::before { content: '▸'; display: inline-block; width: 14px; font-size: 9px; }
@@ -2047,6 +2052,11 @@ body.com-gaveta-lado.sem-demandas { --larg-inspetor: clamp(250px, 23vw, 340px); 
 .pasta-recentes .chip code { font: 12px var(--mono); }
 
 /* --- conversas anteriores e o ⋯ de cada conversa (planos 3.2 e 3.3; anteriores-tela.js) --- */
+.botao-nova-conversa { display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 32px; margin: 0 8px 8px; border: 1px dashed var(--borda-forte); border-radius: var(--r-sm); color: var(--fg-2); font: 500 12.5px var(--sans); }
+.botao-nova-conversa:hover, .botao-nova-conversa[aria-expanded="true"] { background: var(--painel-hover); color: var(--fg); border-style: solid; }
+/* O "+" da barra só existe com a coluna das conversas recolhida. */
+#nova-conversa-barra { display: none; }
+body.sem-agentes #nova-conversa-barra { display: inline-flex; }
 .secao-conversas { display: flex; align-items: center; gap: 8px; }
 .secao-conversas .botao-texto { height: 20px; padding: 0 8px; font: 500 11px var(--sans); letter-spacing: 0; text-transform: none; }
 .mais-conversa { width: 24px; height: 24px; margin-right: 3px; border-radius: var(--r-sm); color: var(--fg-3); opacity: 0; flex: none; }

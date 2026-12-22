@@ -28,13 +28,14 @@ test('menu de modelo completo', async (t) => {
   const tecla = (key, vk) => app.tecla(key, key, vk);
   const escondido = (sel) => app.avaliar(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !e || e.hidden || e.offsetParent === null; })()`);
 
-  await t.test('os quatro principais à vista, com o nome técnico; "Outros modelos" começa recolhido', async () => {
+  await t.test('os modelos atuais à vista, com o nome técnico; "Outros modelos" começa recolhido', async () => {
     await abrir();
     assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#opcoes-modelo [data-modelo]')].map((b) => [b.dataset.modelo, b.querySelector('.nome-tecnico').textContent])"),
-      [['opus', 'opus'], ['sonnet', 'sonnet'], ['haiku', 'haiku'], ['opusplan', 'opusplan']]);
+      [['opus', 'opus'], ['fable', 'fable'], ['sonnet', 'sonnet'], ['haiku', 'haiku'], ['opusplan', 'opusplan']]);
     assert.match(await app.avaliar("document.querySelector('#opcoes-modelo [data-modelo=opusplan]').innerText"), /Opus planeja, Sonnet executa/);
     assert.strictEqual(await app.avaliar("document.querySelector('#menu-modelo .menu-outros').open"), false);
-    assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#menu-modelo .menu-outros [data-modelo]')].map((b) => b.dataset.modelo)"), ['fable', '']);
+    assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#menu-modelo .menu-outros [data-modelo]')].map((b) => b.dataset.modelo)"), ['claude-opus-5-5', 'claude-sonnet-5-5', '']);
+    assert.strictEqual(await app.avaliar("document.getElementById('titulo-modelo').textContent"), 'Modelo do orquestrador');
     assert.ok(await app.avaliar("!document.querySelector('#menu-modelo [data-chave=\"1m\"]')"), 'sem interruptor de 1M: os modelos atuais já têm');
   });
 
@@ -57,11 +58,11 @@ test('menu de modelo completo', async (t) => {
     assert.deepStrictEqual(await app.avaliar("['opusplan', 'sonnet'].map((m) => document.querySelector(`#opcoes-modelo [data-modelo=${m}]`).getAttribute('aria-checked'))"), ['true', 'false']);
   });
 
-  await t.test('Outros modelos: Fable 5.2 pelo id atual; "Padrão da conta" tira a escolha (set_model sem modelo)', async () => {
+  await t.test('Outros modelos: uma versão anterior pelo id; "Padrão da conta" tira a escolha (set_model sem modelo)', async () => {
     await app.avaliar("document.querySelector('#menu-modelo .menu-outros summary').click()");
-    await app.avaliar("document.querySelector('#menu-modelo .menu-outros [data-modelo=fable]').click()");
-    await app.esperar("document.getElementById('info-modelo').textContent === 'Fable 5.2'", 8000);
-    assert.strictEqual(controles('set_model').at(-1).model, 'claude-fable-5-2');
+    await app.avaliar("document.querySelector('#menu-modelo .menu-outros [data-modelo=claude-opus-5-5]').click()");
+    await app.esperar("document.getElementById('info-modelo').textContent === 'Opus 5.5'", 8000);
+    assert.strictEqual(controles('set_model').at(-1).model, 'claude-opus-5-5');
     await abrir();
     assert.strictEqual(await app.avaliar("document.querySelector('#menu-modelo .menu-outros').open"), true, 'com um modelo de lá escolhido, "Outros" já abre');
     const n = controles('set_model').length;
@@ -87,14 +88,14 @@ test('menu de modelo completo', async (t) => {
     await fechar();
   });
 
-  await t.test('modo rápido: interruptor só em modelo que tem (Opus, Fable); liga ao vivo e o chip ganha o selo', async () => {
+  await t.test('modo rápido: interruptor só em modelo que tem; liga ao vivo e o chip ganha o selo', async () => {
     await abrir();
     await app.avaliar("document.querySelector('#opcoes-modelo [data-modelo=sonnet]').click()");
-    await app.esperar("document.getElementById('info-modelo').textContent === 'Sonnet 5.5'", 8000);
+    await app.esperar("document.getElementById('info-modelo').textContent === 'Sonnet 5.6'", 8000);
     await abrir();
     assert.ok(await escondido('#menu-modelo [data-chave=rapido]'), 'Sonnet não tem modo rápido');
-    await app.avaliar("document.querySelector('#opcoes-modelo [data-modelo=opus]').click()");
-    await app.esperar("document.getElementById('info-modelo').textContent === 'Opus 5.5'", 8000);
+    await app.avaliar("document.querySelector('#opcoes-modelo [data-modelo=fable]').click()");
+    await app.esperar("document.getElementById('info-modelo').textContent === 'Fable 5.2'", 8000);
     await abrir();
     assert.strictEqual(await app.visivel('#menu-modelo [data-chave=rapido]'), 'ok');
     assert.match(await app.avaliar("document.querySelector('#menu-modelo [data-chave=rapido]').innerText"), /cobrado à parte, em créditos de uso/);
@@ -110,6 +111,26 @@ test('menu de modelo completo', async (t) => {
     await fechar();
   });
 
+  await t.test('subagentes: a escolha vai ao vivo, fica marcada e "Igual ao da conversa" desfaz', async () => {
+    const escolher = (v) => app.avaliar(`(() => { const s = document.getElementById('modelo-subagentes'); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const envs = () => controles('apply_flag_settings').map((r) => r.settings.env).filter(Boolean);
+    await abrir();
+    assert.strictEqual(await app.visivel('#modelo-subagentes'), 'ok');
+    assert.strictEqual(await app.avaliar("document.getElementById('modelo-subagentes').selectedOptions[0].textContent"), 'Igual ao da conversa');
+    assert.ok(!(await app.avaliar("[...document.getElementById('modelo-subagentes').options].map((o) => o.value)")).includes('opusplan'));
+    const subidas = linhas(log).filter((o) => o.args).length;
+    await escolher('haiku');
+    for (let i = 0; i < 50 && envs().length < 1; i++) await app.espera(100);
+    assert.deepStrictEqual(envs().at(-1), { CLAUDE_CODE_SUBAGENT_MODEL: 'haiku', CLAUDE_CODE_SUBAGENT_MODEL_FORCE: '1' });
+    await fechar(); await abrir();
+    await app.esperar("document.getElementById('modelo-subagentes').value === 'haiku'", 5000);
+    await escolher('');
+    for (let i = 0; i < 50 && envs().length < 2; i++) await app.espera(100);
+    assert.strictEqual(envs().at(-1).CLAUDE_CODE_SUBAGENT_MODEL, '');
+    assert.strictEqual(linhas(log).filter((o) => o.args).length, subidas, 'nada de reinício');
+    await fechar();
+  });
+
   await t.test('as setas ↑ ↓ andam pelas opções do menu', async () => {
     await abrir();
     await tecla('ArrowDown', 40);
@@ -121,4 +142,16 @@ test('menu de modelo completo', async (t) => {
   });
 
   await t.test('sem erros na tela', () => assert.deepStrictEqual(app.erros, []));
+});
+
+test('modelo novo no Claude aparece no menu sozinho', async (t) => {
+  const x = (value, id, nome) => ({ value, resolvedModel: id, displayName: nome, supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] });
+  process.env.ORQ_MODELOS_SONDA = '1';
+  process.env.CLAUDE_FALSO_MODELOS = JSON.stringify([x('opus', 'claude-opus-9-1', 'Opus 9.1'), x('sonnet', 'claude-sonnet-9', 'Sonnet 9')]);
+  const app = await abrirApp({ config: { mostrarBichinho: false } });
+  t.after(() => { delete process.env.ORQ_MODELOS_SONDA; delete process.env.CLAUDE_FALSO_MODELOS; return app.fechar(); });
+  await app.esperar('!!window.__orqTeste');
+  await app.avaliar("document.getElementById('botao-modelo').click()");
+  await app.esperar("/Opus 9\\.1/.test(document.getElementById('opcoes-modelo').textContent)", 15000);
+  assert.deepStrictEqual(app.erros, []);
 });

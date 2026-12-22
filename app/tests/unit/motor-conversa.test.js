@@ -58,11 +58,11 @@ test('B1: trocar o modelo com uma tarefa de fundo viva usa set_model; o processo
 
   assert.strictEqual(c.configurar({ modelo: 'sonnet' }), true);
   // O modelo só vale na tela quando o Claude confirma.
-  assert.notStrictEqual(c.info.modelo, 'claude-sonnet-5-5', 'antes da confirmação a tela não muda');
-  await ate(() => c.info.modelo === 'claude-sonnet-5-5');
+  assert.notStrictEqual(c.info.modelo, 'claude-sonnet-5-6', 'antes da confirmação a tela não muda');
+  await ate(() => c.info.modelo === 'claude-sonnet-5-6');
   const pedido = recebidos().find((x) => x.type === 'control_request' && x.request.subtype === 'set_model');
   assert.ok(pedido, 'o log tem set_model');
-  assert.strictEqual(pedido.request.model, 'claude-sonnet-5-5');
+  assert.strictEqual(pedido.request.model, 'sonnet');
   assert.strictEqual(c.modeloEscolhido, 'sonnet');
   assert.strictEqual(c.proc && c.proc.pid, pid, 'mesmo PID: o Claude não reiniciou');
   assert.strictEqual(recebidos().filter((x) => x.args).length, 1, 'o Claude subiu uma vez só');
@@ -71,8 +71,8 @@ test('B1: trocar o modelo com uma tarefa de fundo viva usa set_model; o processo
   // O próximo init confirma; o modelo vale no reinício.
   c.mandar('oi');
   await ate(() => turnos(c) === 2);
-  assert.strictEqual(c.info.modelo, 'claude-sonnet-5-5');
-  assert.deepStrictEqual(c.argumentos().slice(c.argumentos().indexOf('--model'), c.argumentos().indexOf('--model') + 2), ['--model', 'claude-sonnet-5-5']);
+  assert.strictEqual(c.info.modelo, 'claude-sonnet-5-6');
+  assert.deepStrictEqual(c.argumentos().slice(c.argumentos().indexOf('--model'), c.argumentos().indexOf('--model') + 2), ['--model', 'sonnet']);
 });
 
 test('B1: modelo recusado pelo Claude fica o antigo e aparece um aviso', async (t) => {
@@ -303,13 +303,13 @@ test('modelo: opusplan vai como apelido (ao vivo e na subida); Fable é o 5.2; o
   // tomava isso como a escolha: mostrava Sonnet e guardava Sonnet (visto pelo usuário em 17/11/2026).
   assert.strictEqual(recebidos().filter((x) => x.type === 'control_request' && x.request.subtype === 'set_model').length >= 1, true);
   const guardado = () => lista().find((x) => x.id === 'mm1');
-  c.mandar('oi de novo'); // outro turno: o init vem dizendo claude-sonnet-5-5
+  c.mandar('oi de novo'); // outro turno: o init vem dizendo claude-sonnet-5-6
   await ate(() => turnos(c) === 2);
   assert.deepStrictEqual([c.info.modelo, c.modeloEscolhido], ['opusplan', 'opusplan'], 'depois de um turno a escolha continua sendo o apelido');
-  assert.strictEqual(c.initInfo.modelo, 'claude-sonnet-5-5', 'o init informou o modelo em uso');
+  assert.strictEqual(c.initInfo.modelo, 'claude-sonnet-5-6', 'o init informou o modelo em uso');
   assert.deepStrictEqual(c.argumentos().slice(c.argumentos().indexOf('--model'), c.argumentos().indexOf('--model') + 2), ['--model', 'opusplan']);
   // No modo plano o modelo em uso é o Opus: a escolha continua a mesma.
-  c.tratar({ type: 'system', subtype: 'init', session_id: c.sessao, model: 'claude-opus-5-5', cwd: casa, permissionMode: 'plan' });
+  c.tratar({ type: 'system', subtype: 'init', session_id: c.sessao, model: 'claude-opus-5-6', cwd: casa, permissionMode: 'plan' });
   assert.deepStrictEqual([c.info.modelo, c.modeloEscolhido], ['opusplan', 'opusplan']);
   // Outro modelo que não é do apelido (ex.: Haiku): aí quem manda é o Claude, como antes.
   c.tratar({ type: 'system', subtype: 'init', session_id: c.sessao, model: 'claude-haiku-5-5', cwd: casa, permissionMode: 'default' });
@@ -1059,4 +1059,53 @@ test('a conversa do Claude sobe sabendo separar texto para copiar (```text) de c
   assert.match(instr, /bloco ```bash \(ou sh\) como comando/);
   assert.match(instr, /\(mensagem, e-mail, resposta, nota, texto de um campo\) vai em bloco ```text/);
   assert.strictEqual(a.filter((x) => x === '--append-system-prompt').length, 1);
+});
+
+// Pedido de 2026-12-22: saiu o Opus 5.6 e o app continuava pedindo o 5.5.
+test('modelo: o apelido vai como apelido (segue o mais novo), inclusive uma versão que a lista ainda não conhece; versão anterior vai pelo id', async (t) => {
+  const c = new conversa._Conversa({ id: 'mn1', titulo: 'Conversa modelo novo', modelo: 'opus' });
+  t.after(() => c.parar());
+  assert.ok(c.argumentos().join(' ').includes('--model opus'), 'nada de versão fixa no --model');
+  assert.strictEqual(c.info.modelo, 'claude-opus-5-6');
+  c.mandar('oi');
+  await ate(() => turnos(c) === 1);
+  c.tratar({ type: 'system', subtype: 'init', session_id: c.sessao, model: 'claude-opus-9-1', cwd: casa, permissionMode: 'auto' });
+  assert.deepStrictEqual([c.info.modelo, c.modeloEscolhido], ['claude-opus-9-1', 'opus'], 'mostra o novo e a escolha continua "opus"');
+  assert.strictEqual(c.configurar({ modelo: 'claude-opus-5-5' }), true);
+  await ate(() => c.modeloEscolhido === 'claude-opus-5-5' && c.info.modelo === 'claude-opus-5-5');
+});
+
+test('subagentes: a escolha vale ao vivo, na próxima subida e fica guardada; "igual à conversa" desfaz; recusada, volta', async (t) => {
+  const c = new conversa._Conversa({ id: 'ms1', titulo: 'Conversa subagentes' });
+  t.after(() => { delete process.env.CLAUDE_FALSO_RECUSA_ESFORCO; c.parar(); });
+  c.mandar('oi');
+  await ate(() => turnos(c) === 1);
+  const pid = c.proc.pid;
+  const pedidos = () => recebidos().filter((x) => x.type === 'control_request' && x.request.subtype === 'apply_flag_settings' && x.request.settings.env).map((x) => x.request.settings.env);
+  const n = pedidos().length;
+  assert.strictEqual(c.configurar({ modeloSub: 'haiku' }), true);
+  await ate(() => pedidos().length === n + 1);
+  assert.deepStrictEqual(pedidos().at(-1), { CLAUDE_CODE_SUBAGENT_MODEL: 'haiku', CLAUDE_CODE_SUBAGENT_MODEL_FORCE: '1' });
+  assert.deepStrictEqual([c.proc.pid, c.info.modeloSub], [pid, 'haiku'], 'sem reiniciar');
+  assert.strictEqual(c.configurar({ modeloSub: 'opusplan' }), false);
+  assert.strictEqual(c.configurar({ modeloSub: 'nao-existe' }), false);
+  assert.strictEqual(c.configurar({ modeloSub: null }), true);
+  await ate(() => pedidos().length === n + 2);
+  assert.deepStrictEqual(pedidos().at(-1), { CLAUDE_CODE_SUBAGENT_MODEL: '', CLAUDE_CODE_SUBAGENT_MODEL_FORCE: '' });
+  // Na subida: pelo ambiente do processo.
+  const d = new conversa._Conversa({ id: 'ms2', titulo: 'Outra', modeloSub: 'sonnet' });
+  t.after(() => d.parar());
+  d.mandar('oi');
+  await ate(() => turnos(d) === 1);
+  const amb = fs.readFileSync(`${process.env.CLAUDE_FALSO_LOG}.ambiente`, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  assert.deepStrictEqual([amb.subagentes, amb.forcar], ['sonnet', '1']);
+  // Recusada: volta ao que era e avisa.
+  process.env.CLAUDE_FALSO_RECUSA_ESFORCO = 'não pode';
+  const e = new conversa._Conversa({ id: 'ms3', titulo: 'Recusa' });
+  t.after(() => e.parar());
+  e.mandar('oi');
+  await ate(() => turnos(e) === 1);
+  e.configurar({ modeloSub: 'haiku' });
+  await ate(() => e.eventos.some((x) => x.tipo === 'erro'));
+  assert.strictEqual(e.modeloSub, null);
 });

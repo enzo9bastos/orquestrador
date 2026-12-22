@@ -13,8 +13,12 @@
   const $ = (id) => document.getElementById(id);
   const C = window.orq && window.orq.conversa;
   const menu = $('menu-nova');
-  const botao = $('nova-conversa');
-  if (!C || !C.pastas || !menu || !botao) return;
+  // O botão fica na coluna da esquerda, em cima da lista de conversas (pedido de 2026-12-22: na
+  // ponta direita da barra a pessoa se perdia). Com a coluna recolhida, um "+" na barra faz o mesmo.
+  const naLista = $('nova-conversa');
+  const naBarra = $('nova-conversa-barra');
+  let botao = naLista;
+  if (!C || !C.pastas || !menu || !naLista) return;
   const { esc } = window.orqUtil;
   const V = () => window.orqConversa;
   const caixa = $('mensagens');
@@ -58,10 +62,10 @@
     pintar();
   }
   const aberta = () => !menu.hidden;
-  // Debaixo do botão, alinhada pela direita dele e sem sair da janela (como os outros menus da barra).
+  // Debaixo do botão, alinhada pela esquerda dele e sem sair da janela.
   function posicionar() {
     const r = botao.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
     menu.style.top = `${r.bottom + 6}px`;
   }
   function fechar({ foco = true } = {}) {
@@ -73,6 +77,7 @@
   }
   async function abrir() {
     if (aberta()) { fechar(); return; }
+    botao = document.body.classList.contains('sem-agentes') && naBarra ? naBarra : naLista;
     marcada = 0; motor = 'claude';
     pastas = [{ pasta: '~', exibir: '~', pessoal: true, conhecida: true, quando: null }];
     menu.hidden = false;
@@ -111,7 +116,8 @@
       avisar(`Não abri a conversa: ${String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')}`, true);
     } finally { $('nova-abrir').disabled = false; }
   }
-  botao.addEventListener('click', abrir);
+  naLista.addEventListener('click', abrir);
+  if (naBarra) naBarra.addEventListener('click', abrir);
   menu.addEventListener('change', (ev) => {
     if (ev.target.name !== 'nova-pasta') return;
     marcada = Number(ev.target.value) || 0;
@@ -134,7 +140,7 @@
   menu.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); fechar(); } else if (ev.key === 'Enter' && !ev.target.closest('button')) { ev.preventDefault(); confirmar(); }
   });
-  document.addEventListener('mousedown', (ev) => { if (aberta() && !ev.target.closest('#menu-nova, #nova-conversa')) fechar({ foco: false }); });
+  document.addEventListener('mousedown', (ev) => { if (aberta() && !ev.target.closest('#menu-nova, #nova-conversa, #nova-conversa-barra')) fechar({ foco: false }); });
 
   // --- o cartão de confiança da pasta ------------------------------------------------------
   // Quando um hook roda, em palavras de quem usa (o nome do evento fica junto).

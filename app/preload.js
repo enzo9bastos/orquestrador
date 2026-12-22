@@ -47,6 +47,9 @@ contextBridge.exposeInMainWorld('orq', {
     voltarEnsaio: (id, ordemDoFim, texto) => ipcRenderer.invoke('conversa:voltarEnsaio', id, ordemDoFim, texto),
     voltarComArquivos: (id, ordemDoFim, texto, escopo) => ipcRenderer.invoke('conversa:voltarComArquivos', id, ordemDoFim, texto, escopo),
     configurar: (id, o) => ipcRenderer.invoke('conversa:configurar', id, o),
+    // Os modelos que o Claude oferece (modelos.js) e o aviso de que a lista mudou.
+    modelos: () => ipcRenderer.invoke('conversa:modelos'),
+    aoMudarModelos: (cb) => ipcRenderer.on('conversa:modelos', (_e, l) => cb(l)),
     modo: (id, modo) => ipcRenderer.invoke('conversa:modo', id, modo),
     reiniciar: (id, porque) => ipcRenderer.invoke('conversa:reiniciar', id, porque),
     nova: (o) => ipcRenderer.invoke('conversa:nova', o),
