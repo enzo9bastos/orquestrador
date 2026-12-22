@@ -4,6 +4,12 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.4 (2026-12-22)
+
+- Conversations running on Codex now list the Codex models, taken from Codex itself, so new ones show up on their own
+- The chosen Codex model applies from the next message on, without restarting the conversation; "Codex default" goes back to its own settings
+- Effort levels follow what each Codex model supports, including "Max"
+
 ## 0.29.3 (2026-12-22)
 
 - The model menu now comes from the installed Claude Code: new models show up on their own, with older versions under "Other models"
