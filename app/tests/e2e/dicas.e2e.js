@@ -26,7 +26,7 @@ test('dicas sob a caixa e painel de atalhos', async (t) => {
   await t.test('trabalhando: as dicas passam a dizer que a mensagem é lida no próximo passo, o Ctrl+Enter para e manda agora e o Esc para', async () => {
     await info({ ocupado: true });
     const d = await dicas();
-    for (const pedaco of ['Enter lê no próximo passo', 'Ctrl+Enter para e manda agora', 'Esc para o motor']) assert.ok(d.includes(pedaco), `${pedaco} em "${d}"`);
+    for (const pedaco of ['Enter manda', 'Ctrl+Enter para e manda', 'Esc para o motor']) assert.ok(d.includes(pedaco), `${pedaco} em "${d}"`);
     assert.ok(!d.includes('Enter envia'));
     await info({ ocupado: false });
     assert.ok((await dicas()).includes('Enter envia'));

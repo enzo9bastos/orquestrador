@@ -1360,7 +1360,7 @@
   const filaNoFim = () => { for (const x of caixa.querySelectorAll('.msg-fila')) caixa.append(x); };
   // Com o motor trabalhando a caixa avisa o que o Enter faz, e o botão de enviar vira "pôr na fila".
   const LUGAR_FILA = 'Trabalhando: Enter põe na fila · Ctrl+Enter corrige o rumo agora';
-  const LUGAR_MEIO = 'Trabalhando: Enter manda e ele lê no próximo passo · Ctrl+Enter para e manda agora';
+  const LUGAR_MEIO = 'Trabalhando: ele lê no próximo passo';
   const ehLugarOcupado = (t) => t === LUGAR_FILA || t === LUGAR_MEIO;
   let lugarParado = null;
   function desenharCaixaOcupada(ocupado) {
@@ -1375,7 +1375,7 @@
     $('dica-enter').innerHTML = modoShell()
       ? `<span>${k('Enter')} <span>roda no seu computador, na pasta</span> <code data-sem-traducao>${esc(pastaCurta())}</code></span>`
       : ocupado
-        ? `<span>${k('Enter')} <span>${meio ? 'lê no próximo passo' : 'põe na fila'}</span></span><span>${k('Ctrl')}+${k('Enter')} <span>${meio ? 'para e manda agora' : 'corrige o rumo'}</span></span>`
+        ? `<span>${k('Enter')} <span>${meio ? 'manda' : 'põe na fila'}</span></span><span>${k('Ctrl')}+${k('Enter')} <span>${meio ? 'para e manda' : 'corrige o rumo'}</span></span>`
         : `<span>${k('Enter')} <span>envia</span></span><span>${k('Shift')}+${k('Enter')} <span>quebra linha</span></span>`;
   }
   // "!" no começo da caixa: o que for digitado é um comando para rodar no computador da
