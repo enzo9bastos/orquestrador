@@ -1492,6 +1492,8 @@ textarea.campo-config { height: auto; padding: 6px 8px; resize: vertical; }
 
 /* --- IAs conectadas (CLI) na engrenagem: um cartão por ferramenta ---------- */
 /* Bloco próprio, só acrescentado: nada acima foi mudado. */
+.config-confiaveis { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
+.config-confiaveis label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
 .config-ias { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .config-ias li[data-ia] { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; padding: 7px 10px; border-radius: var(--r-sm); background: var(--bg-afundado); border: 1px solid var(--borda); }
 .config-ias .ponto.ok { background: var(--ativo); box-shadow: 0 0 0 3px var(--ativo-suave); }

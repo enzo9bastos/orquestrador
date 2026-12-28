@@ -58,6 +58,9 @@
     $('config-pastas').innerHTML = (config.pastasNotas || []).map((p, i) => `<li><span class="nome">${esc(p.nome || p.caminho.split('/').pop())}</span>
       <code>${esc(p.caminho)}</code><button type="button" class="botao-icone" data-tirar-pasta="${i}" title="Tirar do app (nada é apagado)">✕</button></li>`).join('')
       || '<li class="vazio-regra">Nenhuma pasta.</li>';
+    const confiaveis = config.canalConfiaveis || [];
+    $('config-confiaveis-linha').hidden = !(config.canalContatos || []).length;
+    $('config-confiaveis').innerHTML = (config.canalContatos || []).map((c) => `<li><label><input type="checkbox" data-confiavel="${esc(c.caixa)}"${confiaveis.includes(c.caixa) ? ' checked' : ''}> <span data-sem-traducao>${esc(c.nome)}</span></label></li>`).join('');
     $('config-arquivo').textContent = config.arquivo ? `Arquivo: ${config.arquivo}` : '';
   }
   const { esc } = window.orqUtil;
@@ -141,11 +144,23 @@
     window.orq.canal.aoMudar(desenharCanal);
     document.getElementById('abrir-config')?.addEventListener('click', () => window.orq.canal.estado().then(desenharCanal));
   }
+  $('config-confiaveis').addEventListener('change', async (ev) => {
+    const caixa = ev.target.dataset.confiavel;
+    if (!caixa) return;
+    await mudar({ canalConfiaveis: [...document.querySelectorAll('#config-confiaveis [data-confiavel]:checked')].map((x) => x.dataset.confiavel) });
+    const el = document.querySelector(`#config-confiaveis [data-confiavel="${CSS.escape(caixa)}"]`);
+    if (el) el.focus();
+  });
   $('config').addEventListener('change', (ev) => {
     const el = ev.target.closest('[data-cfg]');
     if (el && /^canal/.test(el.dataset.cfg) && window.orq.canal) setTimeout(() => window.orq.canal.estado().then(desenharCanal), 3500);
     // Trocar a IA muda o aviso de "o app usa o Claude": relê depois de gravar.
-    if (el) mudar(valorDe(el)).then(() => { if (/^ia[A-Z]/.test(el.dataset.cfg)) carregarIas(); });
+    if (el) mudar(valorDe(el)).then(() => { if (/^ia[A-Z]/.test(el.dataset.cfg)) carregarIas();
+      // Contato tirado perde a confiança: se voltar à lista, volta sem ela.
+      const antes = config.canalConfiaveis || [];
+      const ficam = antes.filter((x) => (config.canalContatos || []).some((c) => c.caixa === x));
+      if (el.dataset.cfg === 'canalContatos' && ficam.length < antes.length) mudar({ canalConfiaveis: ficam });
+    });
   });
 
   // --- IAs conectadas (CLIs no PATH, ias.js) -----------------------------------

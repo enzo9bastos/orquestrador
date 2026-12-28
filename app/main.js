@@ -932,7 +932,7 @@ function cicloCanal() {
       canalEscuta = null; canalChave = chave; canalSituacao = { conectado: false, erro: null };
       if (chave) {
         canalEscuta = canal.escutar(a, {
-          aoChegar: (m) => { if (recados.recebidoExterno(m, canal.remetente(m, a.contatos))) cicloRecados(); },
+          aoChegar: (m) => { if (recados.recebidoExterno(m, canal.remetente(m, a.contatos), { confiavel: canal.deConfianca(m, canal.ajustes(config.ler())) })) cicloRecados(); },
           aoEstado: (e) => { canalSituacao = e; enviar('canal:estado', situacaoCanal()); },
         });
       }

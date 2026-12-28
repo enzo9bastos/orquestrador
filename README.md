@@ -472,6 +472,7 @@ in [`examples/CONFIGURATION.md`](examples/CONFIGURATION.md).
 | `ambiente` | Extra environment variables for the app's conversations and terminals |
 | `iaOrquestrador`, `iaAgentes` | Which AI CLI runs the orchestrator (`claude` or `codex`) and the new agents |
 | `canalServidor`, `canalArquivoCliente`, `canalMinhaCaixa`, `canalMeuNome`, `canalContatos` | Channel between orchestrators: ntfy server, client file with the token, your inbox, your name, contacts |
+| `canalConfiaveis` | Inboxes of the trusted contacts, whose messages enter without waiting for your release (default: none) |
 | `canalPastaAnexos`, `canalAnexoMaxMB`, `canalAnexoDias` | Channel attachments: folder for received files (default: inside the app's data), the server's per-file limit in MB (5) and how many days it keeps them (7) |
 | `canalAprovarEnvio`, `canalSemAprovarCiente`, `canalSemAprovarInformacao` | What has to wait for your approval before leaving the computer |
 
@@ -537,6 +538,8 @@ read — whatever AI it runs on. Everything is local files; nothing leaves the m
     conversation (`/clear`) or until you go back to Auto with the mode button and confirm the risk, which lasts until the
     next message you release; from then on, nothing goes out through the channel without your approval or a send you
     typed yourself. With Codex, where the app can't guarantee that mode, the message is only for you to read.
+    *Trusted contacts* (Settings, nobody by default) go straight in and leave the mode as it is; the sender's name is
+    not proven, so mark only people whose access to the channel you trust.
   - **Receiving.** An incoming attachment is downloaded (same server only, no redirects, png/jpg/webp/pdf by bytes,
     size-limited, with a timeout) into the folder set in Settings (`canalPastaAnexos`; default
     `~/.local/share/orq-app/anexos-canal/YYYY-MM-DD/`, folder mode 700, file mode 600, safe name, never overwrites: a

@@ -62,6 +62,7 @@ function ajustes(cfg) {
   else if (ativo && !/^https?:\/\//.test(host)) falta = 'o endereço do servidor precisa começar com http:// ou https://';
   else if (ativo && !cliente.token) falta = `falta o token (default-token em ${cfg.canalArquivoCliente || '~/.config/ntfy/client.yml'})`;
   return { ativo, pronto: ativo && !falta, falta, host, token: cliente.token, minhaCaixa, contatos,
+    confiaveis: Array.isArray(cfg.canalConfiaveis) ? cfg.canalConfiaveis : [],
     // Anexos: quanto o servidor aceita por arquivo e por quantos dias guarda (o
     // servidor combinado: 5 MB e 7 dias). Vêm da configuração; o que chega
     // traz a validade real de cada anexo.
@@ -108,12 +109,23 @@ function problemaDoNome(nome) {
 // Quem mandou: a etiqueta "de-<nome>" que o app põe ao publicar; o nome do
 // contato quando ela bate com um. Sem etiqueta: remetente não identificado.
 const etiqueta = (nome) => `de-${String(nome || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
-function remetente(msg, contatos) {
-  const tag = (msg.tags || []).find((t) => /^de-[a-z0-9-]+$/.test(t));
+const etiquetaDa = (msg) => (msg.tags || []).find((t) => /^de-[a-z0-9-]+$/.test(t)) || null;
+function contatoQueMandou(msg, contatos) {
+  const tag = etiquetaDa(msg);
   if (!tag) return null;
   // Pelo nome do contato ("de-bruno") ou pela caixa dele sem o "para-" ("de-maestro" → para-maestro).
-  const c = contatos.find((x) => etiqueta(x.nome) === tag) || contatos.find((x) => `de-${x.caixa.toLowerCase().replace(/^para-/, '')}` === tag);
-  return c ? c.nome : tag.slice(3);
+  return contatos.find((x) => etiqueta(x.nome) === tag) || contatos.find((x) => `de-${x.caixa.toLowerCase().replace(/^para-/, '')}` === tag) || null;
+}
+function remetente(msg, contatos) {
+  const c = contatoQueMandou(msg, contatos);
+  const tag = etiquetaDa(msg);
+  return c ? c.nome : tag ? tag.slice(3) : null;
+}
+// O recado diz ser de um contato que a pessoa marcou como de confiança (canalConfiaveis: as
+// caixas)? Continua sem prova de quem mandou: a etiqueta é autodeclarada. É escolha dela.
+function deConfianca(msg, a) {
+  const c = contatoQueMandou(msg, a.contatos);
+  return !!c && a.confiaveis.includes(c.caixa);
 }
 
 // --- o que sai sem o usuário aprovar ------------------------------------------
@@ -327,4 +339,4 @@ function escutar(a, { aoChegar, aoEstado = () => {} }) {
   return { parar: () => { parado = true; if (controle) controle.abort(); } };
 }
 
-module.exports = { linhaDoAnexo, textosComAnexos, problemaDoNome, publicarComAnexos, baixarAnexo, CLASSES, NOME_CLASSE, precisaAprovar, lerCliente, contatosDe, ajustes, acharContato, problemaDoTexto, remetente, etiqueta, publicar, escutar, LIMITE_BYTES, arquivoEstado };
+module.exports = { linhaDoAnexo, textosComAnexos, problemaDoNome, publicarComAnexos, baixarAnexo, CLASSES, NOME_CLASSE, precisaAprovar, lerCliente, contatosDe, ajustes, acharContato, problemaDoTexto, remetente, deConfianca, etiqueta, publicar, escutar, LIMITE_BYTES, arquivoEstado };

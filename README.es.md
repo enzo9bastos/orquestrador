@@ -494,6 +494,7 @@ por [`examples/config.example.json`](examples/config.example.json); cada clave s
 | `ambiente` | Variables de entorno extra para las conversaciones y terminales de la app |
 | `iaOrquestrador`, `iaAgentes` | Qué CLI de IA corre el orquestador (`claude` o `codex`) y los agentes nuevos |
 | `canalServidor`, `canalArquivoCliente`, `canalMinhaCaixa`, `canalMeuNome`, `canalContatos` | Canal entre orquestadores: servidor ntfy, archivo del cliente con el token, tu buzón, tu nombre, los contactos |
+| `canalConfiaveis` | Buzones de los contactos de confianza, que entran sin esperar tu liberación (de fábrica: ninguno) |
 | `canalPastaAnexos`, `canalAnexoMaxMB`, `canalAnexoDias` | Adjuntos del canal: carpeta de los recibidos (por defecto, dentro de los datos de la app), límite del servidor por archivo en MB (5) y días que los guarda (7) |
 | `canalAprovarEnvio`, `canalSemAprovarCiente`, `canalSemAprovarInformacao` | Qué tiene que esperar tu aprobación antes de salir de la computadora |
 
@@ -562,6 +563,8 @@ posterior puede leer — sea cual sea la IA en la que corra. Todo son archivos l
     conversación nueva (`/clear`) o hasta que vuelvas a Auto con el botón de modo y confirmes el riesgo (vale hasta el
     próximo mensaje liberado); desde ahí, nada sale por el canal sin tu aprobación o un envío que tú mismo
     escribiste. En Codex, donde la app no garantiza ese modo, el mensaje es solo para que lo leas.
+    Los *Trusted contacts* (en la configuración; nadie de fábrica) entran directo y no cambian el modo; el nombre del
+    remitente no está probado, así que marca solo a quien tenga un acceso al canal en el que confías.
   - **Recepción.** El adjunto que llega se descarga (solo del mismo servidor, sin redirecciones, png/jpg/webp/pdf por
     los bytes, con límite de tamaño y tiempo) a la carpeta de Configuración (`canalPastaAnexos`; por defecto
     `~/.local/share/orq-app/anexos-canal/AAAA-MM-DD/`, carpeta 700, archivo 600, nombre seguro, nunca sobrescribe). La

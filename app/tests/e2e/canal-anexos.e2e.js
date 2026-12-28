@@ -252,6 +252,37 @@ test('ciclo com servidor falso: a mensagem com anexo chega, é baixada e mostrad
   await t.test('sem erros na tela', () => assert.deepStrictEqual(app.erros, []));
 });
 
+test('contato de confiança: marcado nas Configurações, o recado entra direto e a conversa segue no Auto', async (t) => {
+  fila.length = 0;
+  const app = await abrirApp({ config: { mostrarBichinho: false, canalServidor: HOST, canalMinhaCaixa: 'para-ana', canalMeuNome: 'Ana', canalContatos: [{ nome: 'Bruno', caixa: 'para-bruno' }, { nome: 'Carla', caixa: 'para-carla' }] },
+    arquivos: { '.config/ntfy/client.yml': `default-host: ${HOST}\ndefault-token: ${TOKEN}\n` } });
+  t.after(() => app.fechar());
+  await app.esperar('!!window.__orqRecados');
+  const cfg = () => app.avaliar('window.orq.config.ler().then((c) => c.canalConfiaveis)');
+  await app.avaliar("document.getElementById('abrir-config').click()");
+  await app.avaliar("document.getElementById('config-aba-orquestracao').click()");
+  assert.deepStrictEqual(await app.avaliar("[...document.querySelectorAll('#config-confiaveis [data-confiavel]')].map((x) => [x.dataset.confiavel, x.checked])"), [['para-bruno', false], ['para-carla', false]], 'vem desligado');
+  await app.avaliar("document.querySelector('#config-confiaveis [data-confiavel=\"para-bruno\"]').click()");
+  await app.esperar("window.orq.config.ler().then((c) => JSON.stringify(c.canalConfiaveis) === '[\"para-bruno\"]')", 5000);
+  await app.avaliar("document.getElementById('config-confiaveis-linha').scrollIntoView({ block: 'center' })");
+  await app.espera(300);
+  if (process.env.ORQ_FOTO2) await app.print(process.env.ORQ_FOTO2);
+  await app.avaliar("window.orq.conversa.mandar('orquestrador', 'oi')");
+  await app.esperar("window.orq.conversa.lista().then((l) => l.some((c) => c.orquestrador && c.vivo))", 15000);
+  const s = Math.floor(Date.now() / 1000);
+  fila.push({ id: 'k1', time: s, topic: 'para-ana', message: 'o pacote sobe hoje', tags: ['de-bruno'] }, { id: 'k2', time: s, topic: 'para-ana', message: 'outro assunto', tags: ['de-carla'] });
+  await app.esperar("document.querySelectorAll('#mensagens .msg-bastidor-externo').length === 1", 40000);
+  await app.esperar("document.querySelectorAll('#recados-segurados-linha .recado').length === 1", 10000);
+  assert.match(await app.avaliar("document.getElementById('recados-segurados-linha').textContent"), /outro assunto/);
+  assert.match(await app.avaliar("document.getElementById('recados-linha').textContent"), /contato de confiança/);
+  assert.strictEqual(await app.avaliar("document.getElementById('rotulo-modo').textContent"), 'Auto');
+  // Tirar o contato tira a confiança.
+  await app.avaliar("(() => { const c = document.querySelector('[data-cfg=canalContatos]'); c.value = 'Carla: para-carla'; c.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  await app.esperar("window.orq.config.ler().then((c) => c.canalConfiaveis.length === 0)", 5000);
+  assert.deepStrictEqual(await cfg(), []);
+  assert.deepStrictEqual(app.erros, []);
+});
+
 // O balão do bichinho (janelinha própria, outro processo): miniatura pequena com clique para
 // ampliar, o mesmo aviso, e Aprovar; sem miniatura, manda abrir a aba Recados e não aprova.
 const { spawn } = require('child_process');

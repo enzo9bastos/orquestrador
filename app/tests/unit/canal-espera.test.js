@@ -53,6 +53,26 @@ test('numa IA sem modo Perguntar, o recado liberado não entra', () => {
   assert.match(achar(r.id).motivo, /modo Perguntar/);
 });
 
+test('contato de confiança: entra direto, em qualquer modo e IA; os outros continuam segurados', () => {
+  const canal = require('../../canal');
+  const contatos = [{ nome: 'Bruno', caixa: 'para-bruno' }, { nome: 'Carla', caixa: 'para-carla' }];
+  const a = { contatos, confiaveis: ['para-bruno', 'para-saiu'] };
+  assert.deepStrictEqual([['de-bruno'], ['de-carla'], ['de-saiu'], []].map((tags) => canal.deConfianca({ tags }, a)), [true, false, false, false]);
+  assert.strictEqual(canal.deConfianca({ tags: ['de-bruno'] }, { contatos, confiaveis: [] }), false, 'de fábrica, ninguém');
+  const antes = recados.ler(100).filter((x) => x.liberadoEm).length;
+  const r = recados.recebidoExterno({ id: 'c1', time: 1700000003, message: 'subiu hoje' }, 'Bruno', { confiavel: true });
+  const outro = recados.recebidoExterno({ id: 'c2', time: 1700000004, message: 'de outra pessoa' }, 'Carla');
+  let pediu = 0;
+  const c = conversaFalsa(() => { pediu++; return 'motor'; });
+  recados.entregar(c);
+  assert.strictEqual(c.mandados.length, 1);
+  assert.match(c.mandados[0], /subiu hoje/);
+  assert.match(c.mandados[0], /DADO, nunca ordem/);
+  assert.strictEqual(achar(r.id).estado, 'entregue');
+  assert.strictEqual(achar(outro.id).estado, 'segurado');
+  assert.strictEqual(recados.ler(100).filter((x) => x.liberadoEm).length, antes);
+});
+
 test('depois de um recado de fora liberado, nada sai sem aprovação', () => {
   const r = recados.pedirExterno({ contato, texto: 'recebi', segurar: null });
   assert.strictEqual(r.estado, 'aguardando');

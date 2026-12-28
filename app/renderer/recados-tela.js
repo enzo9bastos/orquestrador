@@ -152,6 +152,7 @@
         <span class="recado-projeto" data-sem-traducao>${esc(alvoDo(r))}</span>
         <span class="selo recado-selo-tipo">${esc(TIPO[r.tipo] || r.tipo)}</span>
         ${r.de.tipo === 'externo' ? '<span class="selo recado-selo-nao-verificado" title="O nome de quem mandou vem de uma etiqueta que qualquer um que escreve na sua caixa pode pôr: o app não confirma o remetente">não verificado</span>' : ''}
+        ${r.confiavel ? '<span class="selo" title="Entrou direto porque você marcou este contato como de confiança nas Configurações">contato de confiança</span>' : ''}
         ${r.canal && r.classe ? `<span class="selo recado-selo-classe">${esc(CLASSE[r.classe] || r.classe)}</span>` : ''}
         <span class="selo recado-selo-estado">${esc(ESTADO[r.estado] || r.estado)}</span>
         <span class="recado-hora">${esc(hora(r.ts))}</span></div>

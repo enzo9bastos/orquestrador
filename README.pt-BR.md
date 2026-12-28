@@ -480,6 +480,7 @@ Tudo é opcional e fica em `~/.config/orq-app/config.json` (quase tudo também e
 | `ambiente` | Variáveis de ambiente extras para as conversas e os terminais do app |
 | `iaOrquestrador`, `iaAgentes` | Qual CLI de IA roda o orquestrador (`claude` ou `codex`) e os agentes novos |
 | `canalServidor`, `canalArquivoCliente`, `canalMinhaCaixa`, `canalMeuNome`, `canalContatos` | Canal entre orquestradores: servidor ntfy, arquivo do cliente com o token, a sua caixa, o seu nome, os contatos |
+| `canalConfiaveis` | Caixas dos contatos de confiança, que entram sem esperar você liberar (de fábrica: nenhuma) |
 | `canalPastaAnexos`, `canalAnexoMaxMB`, `canalAnexoDias` | Anexos do canal: pasta dos recebidos (padrão: dentro dos dados do app), limite do servidor por arquivo em MB (5) e dias que ele guarda (7) |
 | `canalAprovarEnvio`, `canalSemAprovarCiente`, `canalSemAprovarInformacao` | O que espera a sua aprovação antes de sair do computador |
 
@@ -543,6 +544,8 @@ ler — seja qual for a IA em que ele roda. Tudo são arquivos locais; nada sai 
     ou até você voltar ao Auto pelo botão de modo, confirmando o risco (vale até o próximo recado liberado);
     dali em diante, nada sai pelo canal sem a sua aprovação ou um envio que você mesmo digitou. No Codex, onde o app não
     garante esse modo, o recado é só para você ler.
+    Os *Contatos de confiança* (Configurações; ninguém de fábrica) entram direto e não mudam o modo; o nome de quem
+    mandou não é provado, então marque só quem tem um acesso ao canal em que você confia.
   - **Recebimento.** O anexo que chega é baixado (só do mesmo servidor, sem redirecionamento, png/jpg/webp/pdf pelos
     bytes, com limite de tamanho e prazo) para a pasta das Configurações (`canalPastaAnexos`; padrão
     `~/.local/share/orq-app/anexos-canal/AAAA-MM-DD/`, pasta 700, arquivo 600, nome seguro, nunca sobrescreve: nome

@@ -292,7 +292,8 @@ function entregar(conversa, obterFrentes = () => [], { tmux = tmuxPadrao, tela =
       if (!(o && o.vivo)) continue;
       if (r.anexo && r.anexo.estado === 'baixando') continue; // espera o anexo chegar (ou falhar) para o recado dizer o que houve
       // Texto de fora só entra com a conversa no modo Perguntar. Sem confirmação, espera.
-      if (r.canal && r.de.tipo === 'externo') {
+      // O de contato de confiança entra no modo em que ela estiver: a pessoa escolheu.
+      if (r.canal && r.de.tipo === 'externo' && !r.confiavel) {
         const ok = !!conversa.protegerDeFora && conversa.protegerDeFora(o.id);
         if (ok !== true) {
           const motivo = ok === 'motor' ? 'nesta IA o app não garante o modo Perguntar: leia aqui; o recado não vai ao orquestrador' : 'esperando a conversa entrar no modo Perguntar';
@@ -663,7 +664,8 @@ function adiarExterno(id, motivo) { mudar(id, { motivo }); }
 // Mensagem que chegou na caixa do usuário. A mesma mensagem (id do servidor)
 // não entra duas vezes.
 const semControle = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim().slice(0, n);
-function recebidoExterno(msg, nome) {
+// confiavel: a pessoa marcou este contato como de confiança (canal.deConfianca).
+function recebidoExterno(msg, nome, { confiavel = false } = {}) {
   const ja = ler(3000).some((x) => x.canal && x.canalId === msg.id);
   if (ja) return null;
   const att = msg.attachment && typeof msg.attachment === 'object' ? msg.attachment : null;
@@ -672,8 +674,8 @@ function recebidoExterno(msg, nome) {
     // verificado: false — o nome vem de uma etiqueta autodeclarada (canal.remetente).
     de: { tipo: 'externo', nome: nome || 'remetente não identificado', verificado: false }, para: { tipo: 'orquestrador' },
     tipo: 'externo', texto: String(msg.message || '').slice(0, 8000), titulo: msg.title ? String(msg.title).slice(0, 200) : null,
-    // Nunca entra sozinho na conversa: espera o usuário liberar na aba Recados.
-    estado: 'segurado', motivo: 'chegou de fora: só vai ao orquestrador depois que você liberar',
+    // Não entra sozinho na conversa: espera o usuário liberar na aba Recados, menos o de contato de confiança.
+    ...(confiavel ? { estado: 'novo', motivo: null, confiavel: true } : { estado: 'segurado', motivo: 'chegou de fora: só vai ao orquestrador depois que você liberar' }),
     // O anexo fica "baixando" até o app trazer o arquivo (ou desistir): o recado só
     // vai ao orquestrador depois, dizendo o que houve. url: só para baixar, nunca
     // carregada na tela.

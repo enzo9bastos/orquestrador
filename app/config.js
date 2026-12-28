@@ -136,6 +136,9 @@ const PADRAO = {
   canalMinhaCaixa: null,
   canalMeuNome: null,
   canalContatos: [],
+  // Caixas dos contatos de confiança: o recado deles entra na conversa sem esperar o
+  // "Liberar". Vazio de fábrica, porque o app não prova quem mandou.
+  canalConfiaveis: [],
   canalAprovarEnvio: true,
   // Tipos que saem sem aprovar (o orquestrador marca; o app confere e, na
   // dúvida, segura): ciente ("recebi") e informação (fatos).
@@ -312,6 +315,7 @@ function validar(m) {
       case 'canalMinhaCaixa': aceitar(k, !texto(v) || /^[A-Za-z0-9_-]{1,64}$/.test(texto(v)), texto(v) || null); break;
       case 'canalMeuNome': aceitar(k, true, texto(v).slice(0, 60) || null); break;
       case 'canalContatos': { const c = require('./canal').contatosDe(v); aceitar(k, Array.isArray(v) || typeof v === 'string', c); break; }
+      case 'canalConfiaveis': aceitar(k, Array.isArray(v) && v.length <= 100 && v.every((c) => typeof c === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(c)), () => [...new Set(v)]); break;
       case 'canalPastaAnexos': aceitar(k, !texto(v) || (/^(~|\/)/.test(texto(v)) && !texto(v).split('/').includes('..')), semBarraNoFim(texto(v)) || null); break;
       case 'canalAnexoMaxMB': aceitar(k, typeof v === 'number' && v >= 1 && v <= 20, v); break;
       case 'canalAnexoDias': aceitar(k, Number.isInteger(v) && v >= 1 && v <= 365, v); break;
