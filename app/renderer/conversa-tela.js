@@ -1825,9 +1825,9 @@
   }
   $('chip-modo').addEventListener('click', (ev) => { ev.stopPropagation(); if ($('menu-modo').hidden) abrirMenuModo(); else fecharMenuModo(); });
   document.addEventListener('click', fecharMenuModo);
-  async function trocarModo(k) {
+  async function trocarModo(k, ciente = false) {
     fecharMenuModo();
-    const r = await C.modo(ativa, k);
+    const r = await C.modo(ativa, k, ciente);
     if (r && r.erro) { aviso(`O modo não trocou: ${r.erro}`, 'erro'); return; }
     // O chip muda quando o Claude confirma (info.modo); aqui só o aviso para quem usa leitor de tela.
     const linha = [...MODOS, BYPASS].find((x) => x[0] === k);
@@ -1839,11 +1839,13 @@
   // confirma sempre. A confirmação mora dentro do menu.
   function pedirModo(k) {
     if (k === modoDaTela()) { fecharMenuModo(); return; }
-    const precisa = k === 'bypassPermissions' ? 'bypass' : ehOrquestrador() && k !== 'auto' ? 'orquestrador' : '';
+    const precisa = k === 'bypassPermissions' ? 'bypass' : infoAtual.presa && (k === 'auto' || k === 'acceptEdits') ? 'fora' : ehOrquestrador() && k !== 'auto' ? 'orquestrador' : '';
     if (!precisa) { trocarModo(k); return; }
     if ($('menu-modo').hidden) abrirMenuModo();
     const linha = [...MODOS, BYPASS].find((x) => x[0] === k);
-    $('confirma-modo').innerHTML = precisa === 'bypass'
+    $('confirma-modo').innerHTML = precisa === 'fora'
+      ? `<div class="menu-confirma perigo"><span><strong>Há um recado de fora nesta conversa</strong> <span>Se ele tiver uma ordem maliciosa, o Claude pode segui-la sem perguntar. Leia o recado na aba Recados antes. Vale até o próximo recado liberado.</span></span><div class="acoes"><button type="button" class="botao secundario" data-cancelar>Cancelar</button><button type="button" class="botao perigo" data-confirmar="${k}" data-ciente><span>Trocar para</span> <span>${linha[3]}</span></button></div></div>`
+      : precisa === 'bypass'
       ? `<div class="menu-confirma perigo"><span><strong>Ligar "Sem perguntas"?</strong> <span>O Claude vai editar arquivos e rodar comandos nesta pasta sem pedir. Vale só nesta conversa e desliga quando ela reiniciar.</span></span><div class="acoes"><button type="button" class="botao secundario" data-cancelar>Cancelar</button><button type="button" class="botao perigo" data-confirmar="${k}">Ligar nesta conversa</button></div></div>`
       : `<div class="menu-confirma"><span><strong>Tirar o orquestrador do Auto?</strong> <span>Fora do Auto, a rodada para a cada comando de tmux ou docker até você responder.</span></span><div class="acoes"><button type="button" class="botao secundario" data-cancelar>Cancelar</button><button type="button" class="botao primario" data-confirmar="${k}"><span>Trocar para</span> <span>${linha[3]}</span></button></div></div>`;
     $('confirma-modo').querySelector('[data-cancelar]').focus();
@@ -1852,7 +1854,9 @@
     ev.stopPropagation();
     const b = ev.target.closest('button');
     if (!b) return;
-    if (b.dataset.confirmar) trocarModo(b.dataset.confirmar);
+    // Com recado de fora, só o clique de verdade da pessoa conta como confirmação.
+    if (b.dataset.ciente != null && !ev.isTrusted) return;
+    if (b.dataset.confirmar) trocarModo(b.dataset.confirmar, b.dataset.ciente != null);
     else if (b.dataset.cancelar != null) $('confirma-modo').innerHTML = '';
     else if (b.dataset.modo) pedirModo(b.dataset.modo);
   });

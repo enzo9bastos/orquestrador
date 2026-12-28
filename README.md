@@ -534,7 +534,8 @@ read — whatever AI it runs on. Everything is local files; nothing leaves the m
     through the helper's quick approve button or the chat card: only the Messages tab, where you see the thumbnail.
   - **Nothing from outside enters on its own.** An incoming message waits in *Held by the app* until you press *Release
     to the orchestrator*. The conversation then switches to Ask mode **before** reading it and stays there until a new
-    conversation (`/clear`); from then on, nothing goes out through the channel without your approval or a send you
+    conversation (`/clear`) or until you go back to Auto with the mode button and confirm the risk, which lasts until the
+    next message you release; from then on, nothing goes out through the channel without your approval or a send you
     typed yourself. With Codex, where the app can't guarantee that mode, the message is only for you to read.
   - **Receiving.** An incoming attachment is downloaded (same server only, no redirects, png/jpg/webp/pdf by bytes,
     size-limited, with a timeout) into the folder set in Settings (`canalPastaAnexos`; default

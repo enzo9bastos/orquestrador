@@ -539,7 +539,8 @@ ler — seja qual for a IA em que ele roda. Tudo são arquivos locais; nada sai 
     título. A cópia que sai é a que você aprovou: se o arquivo mudou depois, não é enviado. Anexo não sai pelo
     aprovar rápido do bichinho nem pelo cartão da conversa: só pela aba Recados, onde você vê a miniatura.
   - **Nada de fora entra sozinho.** O recado que chega espera em *Segurados pelo app* até você clicar em *Liberar para o
-    orquestrador*. Aí a conversa passa ao modo Perguntar **antes** de ler e fica nele até uma conversa nova (`/clear`);
+    orquestrador*. Aí a conversa passa ao modo Perguntar **antes** de ler e fica nele até uma conversa nova (`/clear`)
+    ou até você voltar ao Auto pelo botão de modo, confirmando o risco (vale até o próximo recado liberado);
     dali em diante, nada sai pelo canal sem a sua aprovação ou um envio que você mesmo digitou. No Codex, onde o app não
     garante esse modo, o recado é só para você ler.
   - **Recebimento.** O anexo que chega é baixado (só do mesmo servidor, sem redirecionamento, png/jpg/webp/pdf pelos

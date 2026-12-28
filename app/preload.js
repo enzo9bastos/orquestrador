@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('orq', {
     // Os modelos que o Claude oferece (modelos.js) e o aviso de que a lista mudou.
     modelos: () => ipcRenderer.invoke('conversa:modelos'),
     aoMudarModelos: (cb) => ipcRenderer.on('conversa:modelos', (_e, l) => cb(l)),
-    modo: (id, modo) => ipcRenderer.invoke('conversa:modo', id, modo),
+    modo: (id, modo, ciente) => ipcRenderer.invoke('conversa:modo', id, modo, ciente === true),
     reiniciar: (id, porque) => ipcRenderer.invoke('conversa:reiniciar', id, porque),
     nova: (o) => ipcRenderer.invoke('conversa:nova', o),
     // Pasta da conversa (janela "Nova conversa" e cartão de confiança).

@@ -25,6 +25,47 @@ test('protegerDeFora pede o modo Perguntar e trava os modos soltos', async () =>
   await c.definirModo('auto');
 });
 
+test('a pessoa volta ao Auto confirmando; o próximo recado de fora prende de novo', async () => {
+  const c = new conversa._Conversa({ id: 'orq-solta', titulo: 'x', orquestrador: true });
+  const pedidos = [];
+  c.controle = (_s, extra) => { pedidos.push(extra.mode); return Promise.resolve(); };
+  c.proc = {};
+  assert.strictEqual(c.protegerDeFora(), false);
+  assert.match(c.eventos.at(-1).texto, /Entrou um recado de fora/);
+  c.guardarModo('default');
+  assert.strictEqual(c.info.presa, true);
+  await c.definirModo('auto', { ciente: true });
+  assert.strictEqual(c.info.presa, false);
+  // Recado que chega com a troca a caminho: não entra antes de o modo voltar.
+  assert.strictEqual(c.protegerDeFora(), false, 'entrou com o Auto a caminho');
+  c.guardarModo('auto');
+  assert.strictEqual(pedidos.at(-1), 'default');
+  assert.strictEqual(c.protegerDeFora(), false);
+  c.guardarModo('default');
+  assert.strictEqual(c.protegerDeFora(), true);
+  await assert.rejects(c.definirModo('auto'), /modo Perguntar/);
+  // Solta: fica no Auto, sem voltar sozinha.
+  await c.definirModo('auto', { ciente: true });
+  c.guardarModo('auto');
+  assert.strictEqual(pedidos.at(-1), 'auto');
+  assert.strictEqual(c.info.modo, 'auto');
+  // De volta ao Perguntar por escolha: sair dele pede confirmação de novo.
+  await c.definirModo('default');
+  c.guardarModo('default');
+  await assert.rejects(c.definirModo('auto'), /modo Perguntar/);
+  // O Claude recusou a troca: continua presa.
+  c.controle = () => Promise.reject(new Error('recusado'));
+  await assert.rejects(c.definirModo('auto', { ciente: true }), /recusado/);
+  assert.strictEqual(c.presa(), true);
+  await assert.rejects(c.definirModo('bypassPermissions', { ciente: true }), /modo Perguntar/);
+});
+
+test('solta sobrevive ao reinício do app; reaberta de outro jeito, a conversa volta presa', () => {
+  const o = { id: 's1', titulo: 'x', orquestrador: true, sessao: 'sessao-solta', deFora: true };
+  assert.strictEqual(new conversa._Conversa({ ...o, solta: true }).info.modo, 'auto');
+  assert.strictEqual(new conversa._Conversa(o).info.modo, 'default');
+});
+
 test('no Codex não há como garantir', () => {
   const c = new conversa._Conversa({ id: 'o2', titulo: 'x', orquestrador: true, motor: 'codex' });
   assert.strictEqual(c.protegerDeFora(), 'motor');

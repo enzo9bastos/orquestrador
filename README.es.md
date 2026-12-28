@@ -559,7 +559,8 @@ posterior puede leer — sea cual sea la IA en la que corra. Todo son archivos l
     el aprobar rápido del ayudante ni por la tarjeta del chat: solo desde la pestaña Mensajes, donde ves la miniatura.
   - **Nada de fuera entra solo.** El mensaje que llega espera en *Held by the app* hasta que pulses *Release to the
     orchestrator*. Entonces la conversación pasa al modo Preguntar **antes** de leerlo y sigue en él hasta una
-    conversación nueva (`/clear`); desde ahí, nada sale por el canal sin tu aprobación o un envío que tú mismo
+    conversación nueva (`/clear`) o hasta que vuelvas a Auto con el botón de modo y confirmes el riesgo (vale hasta el
+    próximo mensaje liberado); desde ahí, nada sale por el canal sin tu aprobación o un envío que tú mismo
     escribiste. En Codex, donde la app no garantiza ese modo, el mensaje es solo para que lo leas.
   - **Recepción.** El adjunto que llega se descarga (solo del mismo servidor, sin redirecciones, png/jpg/webp/pdf por
     los bytes, con límite de tamaño y tiempo) a la carpeta de Configuración (`canalPastaAnexos`; por defecto

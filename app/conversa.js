@@ -482,7 +482,7 @@ function perguntaSemMostrar(entrada, visto) {
 }
 
 class Conversa {
-  constructor({ id, titulo, sessao = null, orquestrador = false, modelo = null, esforco = null, anteriores = [], volta = null, motor = 'claude', sessoesMotor = {}, modo = null, rapido = null, pastasExtras = [], forkDe = null, rodada = false, pasta = null, semProjeto = false, deFora = false, sessoesDeFora = [], modeloSub = null }) {
+  constructor({ id, titulo, sessao = null, orquestrador = false, modelo = null, esforco = null, anteriores = [], volta = null, motor = 'claude', sessoesMotor = {}, modo = null, rapido = null, pastasExtras = [], forkDe = null, rodada = false, pasta = null, semProjeto = false, deFora = false, solta = false, sessoesDeFora = [], modeloSub = null }) {
     // Motor: quem conduz a conversa por trás ('claude' ou 'codex'). A do
     // orquestrador segue a "IA do orquestrador" da configuração; trocar de
     // motor guarda a conversa do anterior em sessoesMotor e retoma a do novo.
@@ -499,6 +499,8 @@ class Conversa {
     this.esforco = esforco;
     // Modo de permissão vivo (o que o Claude disse no init ou no system/status).
     this.deFora = deFora === true;
+    this.solta = this.deFora && solta === true; // a pessoa confirmou sair do Perguntar; vale até o próximo recado de fora
+    this.soltando = null; // modo confirmado por ela, ainda sem a resposta do Claude
     this.sessoesDeFora = Array.isArray(sessoesDeFora) ? sessoesDeFora : [];
     this.modo = typeof modo === 'string' && /^\w+$/.test(modo) ? modo : null;
     // Fila da caixa: o que o usuário manda com o motor trabalhando espera aqui e
@@ -561,8 +563,8 @@ class Conversa {
     this.pendentes = new Map(); // request_id → control_request ainda sem resposta
     this.visto = { texto: false, midia: false, cobrou: false }; // o que o usuário viu nesta vez (perguntaSemMostrar)
     // Reaberta, ramificada ou voltada de uma sessão com texto de fora: a marca vem junto.
-    if (this.deFora || [sessao, this.forkDe, this.volta && this.volta.de].some(sessoesComTextoDeFora.tem)) this.marcarDeFora();
-    this.info = { motor: this.motor, modelo: this.motor === 'codex' ? modelo : modelo ? emUso(modelo) : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false };
+    if (!this.solta && (this.deFora || [sessao, this.forkDe, this.volta && this.volta.de].some(sessoesComTextoDeFora.tem))) this.marcarDeFora();
+    this.info = { motor: this.motor, modelo: this.motor === 'codex' ? modelo : modelo ? emUso(modelo) : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false, presa: this.presa() };
   }
 
   // O orquestrador segue a IA escolhida na configuração. Só troca parado:
@@ -1522,7 +1524,7 @@ class Conversa {
     let resposta;
     if (plano && decisao.permitir) {
       const editado = typeof decisao.plano === 'string' && decisao.plano.trim() ? decisao.plano.slice(0, 200000) : null;
-      const modo = this.deFora ? 'default' : ['auto', 'default'].includes(decisao.modo) ? decisao.modo : null;
+      const modo = this.presa() ? 'default' : ['auto', 'default'].includes(decisao.modo) ? decisao.modo : null;
       resposta = { behavior: 'allow', updatedInput: editado ? { ...p.entrada, plan: editado } : p.entrada,
         ...(modo ? { updatedPermissions: [{ type: 'setMode', mode: modo, destination: 'session' }] } : {}), decisionClassification: 'user_temporary' };
     } else if (plano && decisao.continuarPlano) {
@@ -1857,12 +1859,17 @@ class Conversa {
     if (typeof m !== 'string' || !/^\w+$/.test(m)) return;
     // A tela (chip de modo) mostra o que o Claude confirmou.
     if (this.info.modo !== m) { this.info.modo = m; this.avisarInfo(); }
+    if (m === this.soltando) this.soltando = null;
     // Algo afrouxou o modo (ex.: "sempre permitir") com texto de fora na conversa: volta.
-    if (this.deFora && !MODOS_DE_FORA.includes(m)) { this.pedirPerguntar(); return; }
+    if (this.presa() && !MODOS_DE_FORA.includes(m)) { this.pedirPerguntar(); return; }
     if (m === this.modo) return;
     this.modo = m;
     gravarLista();
   }
+
+  // Com texto de fora na conversa, só os modos que perguntam; a pessoa pode soltar (definirModo).
+  presa() { return this.deFora && !this.solta; }
+  avisarPresa() { if (this.info && this.info.presa !== this.presa()) { this.info.presa = this.presa(); this.avisarInfo(); } }
 
   pedirPerguntar() {
     if (this.proc) Promise.resolve(this.controle('set_permission_mode', { mode: 'default' })).catch((e) => console.error('[conversa] modo Perguntar:', e.message));
@@ -1871,6 +1878,9 @@ class Conversa {
   // Perguntar; pedir a troca só depois de subir deixaria uma mensagem passar no modo do app.
   marcarDeFora() {
     this.deFora = true;
+    this.solta = false;
+    this.soltando = null;
+    if (this.info) this.info.presa = true;
     if (MODOS_DE_FORA.includes(this.modo)) return;
     this.modo = 'default';
     if (this.info) this.info.modo = this.modo;
@@ -1879,7 +1889,14 @@ class Conversa {
   // fechado); false: pediu a troca, o recado espera; 'motor': não há como garantir.
   protegerDeFora() {
     if (this.motor !== 'claude') return 'motor';
-    if (!this.deFora) { this.deFora = true; gravarLista(); }
+    if (!this.presa()) {
+      this.deFora = true; this.solta = false;
+      gravarLista();
+      this.avisarPresa();
+      if (!MODOS_DE_FORA.includes(this.info.modo)) this.registrar({ tipo: 'aviso', texto: 'Entrou um recado de fora: a conversa passou ao modo Perguntar. Para voltar ao Auto, use o botão de modo.' });
+    }
+    // Uma troca para modo solto ainda está a caminho do Claude: espera chegar, para desfazer.
+    if (this.soltando) return false;
     if (MODOS_DE_FORA.includes(this.info.modo)) {
       if (this.modo !== this.info.modo) { this.modo = this.info.modo; gravarLista(); }
       return true;
@@ -1892,6 +1909,9 @@ class Conversa {
     if (!this.deFora) return;
     if (this.sessao) this.sessoesDeFora = [...this.sessoesDeFora, this.sessao].slice(-20);
     this.deFora = false;
+    this.solta = false;
+    this.soltando = null;
+    this.avisarPresa();
   }
 
   // Troca o modo de permissão ao vivo (chip da barra). O Claude confirma pelo
@@ -1900,15 +1920,30 @@ class Conversa {
   // O Claude só aceita o modo se o processo subiu com a permissão (conferido
   // no 2.1.326); a conversa aberta sem ela sobe de novo, na mesma sessão, e
   // troca em seguida. Num reinício o modo volta ao do app (modoDeSubida).
-  async definirModo(modo) {
+  // Com texto de fora na conversa, sair do Perguntar exige ciente: a confirmação que a
+  // pessoa deu na tela, depois de ler o aviso. Nenhum outro caminho manda ciente.
+  async definirModo(modo, { ciente = false } = {}) {
     if (this.motor === 'codex') throw new Error('o modo de permissão é do Claude; no Codex ele vem da configuração do Codex');
-    if (this.deFora && !MODOS_DE_FORA.includes(modo)) throw new Error('há um recado de fora nesta conversa: ela fica no modo Perguntar; comece uma conversa nova (/clear) para mudar');
+    const afrouxa = !MODOS_DE_FORA.includes(modo);
+    if (this.presa() && afrouxa && (!ciente || modo === BYPASS)) throw new Error('há um recado de fora nesta conversa: para sair do modo Perguntar, use o botão de modo e confirme');
     if (modo === BYPASS) {
       if (this.orquestrador) throw new Error('o modo sem perguntas nunca vale para o orquestrador');
       if (!bypassLigado()) throw new Error('o modo sem perguntas está desligado nas Configurações');
       if (!this.proc || !this.proc.permiteBypass) this.reiniciar();
     } else if (!MODOS_DO_CHIP.includes(modo)) throw new Error(`modo não oferecido: ${String(modo).slice(0, 40)}`);
-    return this.controle('set_permission_mode', { mode: modo });
+    if (!this.deFora) return this.controle('set_permission_mode', { mode: modo });
+    const antes = this.solta;
+    this.solta = afrouxa;
+    this.soltando = afrouxa && this.info.modo !== modo ? modo : null;
+    try {
+      const r = await this.controle('set_permission_mode', { mode: modo });
+      gravarLista();
+      return r;
+    } catch (e) {
+      this.soltando = null;
+      if (afrouxa) this.solta = this.solta && antes;
+      throw e;
+    } finally { this.avisarPresa(); }
   }
 
   // Fim da rodada: o Claude sai, e o id da sessão deixa de ser o atual. Na
@@ -2008,7 +2043,7 @@ function gravarLista() {
   const lista = [...conversas.values()].map((c) => ({ id: c.id, titulo: c.titulo, sessao: c.sessao, orquestrador: c.orquestrador, modelo: c.modeloEscolhido, esforco: c.esforco, anteriores: c.anteriores, volta: c.volta || undefined, motor: c.motor !== 'claude' ? c.motor : undefined, sessoesMotor: Object.keys(c.sessoesMotor || {}).length ? c.sessoesMotor : undefined, modo: c.modo && c.modo !== MODO_APP ? c.modo : undefined,
     rapido: c.rapido !== null ? c.rapido : undefined, pastasExtras: c.pastasExtras.length ? c.pastasExtras : undefined, forkDe: c.forkDe || undefined, rodada: c.rodada || undefined,
     pasta: c.pasta !== PASTA ? c.pasta : undefined, semProjeto: c.semProjeto || undefined, modeloSub: c.modeloSub || undefined,
-    deFora: c.deFora || undefined, sessoesDeFora: c.sessoesDeFora.length ? c.sessoesDeFora : undefined }));
+    deFora: c.deFora || undefined, solta: c.solta || undefined, sessoesDeFora: c.sessoesDeFora.length ? c.sessoesDeFora : undefined }));
   fs.writeFileSync(ARQ_LISTA, JSON.stringify(lista, null, 2) + '\n');
 }
 
@@ -2287,7 +2322,7 @@ module.exports = {
   voltarEnsaio: (id, ordemDoFim, texto) => pegar(id).voltarEnsaio(ordemDoFim, texto),
   voltarComArquivos: (id, ordemDoFim, texto, escopo) => pegar(id).voltarComArquivos(ordemDoFim, texto, escopo),
   configurar: (id, o) => pegar(id).configurar(o || {}),
-  definirModo: (id, modo) => pegar(id).definirModo(modo),
+  definirModo: (id, modo, opc) => pegar(id).definirModo(modo, opc),
   protegerDeFora: (id) => pegar(id).protegerDeFora(),
   MODOS_DO_CHIP,
   // porque 'login': o "Tentar de novo" do cartão do login recusado. O aviso entra depois do

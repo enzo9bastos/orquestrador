@@ -573,7 +573,7 @@ ipcMain.handle('conversa:shellParar', seguro((id) => ({ parou: conversa.pararShe
 // "@" da caixa: arquivos sugeridos pelo Claude (só leitura; só com a conversa aberta e parada).
 ipcMain.handle('conversa:arquivos', seguro((id, consulta) => conversa.sugerirArquivos(id, typeof consulta === 'string' ? consulta : '')));
 // Chip de modo: troca ao vivo; erro (ex.: Bypass onde não pode) volta como { erro }.
-ipcMain.handle('conversa:modo', seguro(async (id, modo) => { await conversa.definirModo(id, modo); return { ok: true }; }));
+ipcMain.handle('conversa:modo', seguro(async (id, modo, ciente) => { await conversa.definirModo(id, modo, { ciente: ciente === true }); return { ok: true }; }));
 ipcMain.handle('cmd:codex', seguro((id, metodo, params = {}) => {
   if (!METODOS_CODEX.includes(metodo)) throw new Error(`método não liberado: ${metodo}`);
   return conversa.codexPedir(id, metodo, params && typeof params === 'object' ? params : {});

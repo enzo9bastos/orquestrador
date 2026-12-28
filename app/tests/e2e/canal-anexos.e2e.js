@@ -198,6 +198,26 @@ test('ciclo com servidor falso: a mensagem com anexo chega, é baixada e mostrad
     assert.match(await app.avaliar("window.orq.comandos.controle('orquestrador', 'set_permission_mode', { mode: 'auto' }).then((r) => JSON.stringify(r))"), /modo Perguntar/);
   });
 
+  await t.test('a conversa diz por que mudou de modo, e a pessoa volta ao Auto confirmando com um clique de verdade', async () => {
+    assert.match(await app.avaliar("document.getElementById('mensagens').innerText"), /Entrou um recado de fora: a conversa passou ao modo Perguntar/);
+    await app.avaliar("document.querySelector('[data-aba=\"aba-orquestrador\"]').click()");
+    const rotulo = () => app.avaliar("document.getElementById('rotulo-modo').textContent");
+    await app.esperar("document.getElementById('rotulo-modo').textContent === 'Perguntar'", 8000);
+    await app.avaliar("document.getElementById('chip-modo').click()");
+    await app.avaliar("document.querySelector('#menu-modo [data-modo=auto]').click()");
+    await app.esperar("!!document.querySelector('#confirma-modo [data-ciente]')");
+    if (process.env.ORQ_FOTO) await app.print(process.env.ORQ_FOTO);
+    await app.avaliar("document.querySelector('#confirma-modo [data-ciente]').click()"); // clique por código não vale
+    await app.espera(400);
+    assert.strictEqual(await rotulo(), 'Perguntar');
+    const p = await app.avaliar("(() => { const r = document.querySelector('#confirma-modo [data-ciente]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+    await app.mouse('mousePressed', p.x, p.y); await app.mouse('mouseReleased', p.x, p.y);
+    await app.esperar("document.getElementById('rotulo-modo').textContent === 'Auto'", 8000);
+    await app.espera(3500); // um ciclo de entrega: não volta sozinha
+    assert.strictEqual(await rotulo(), 'Auto');
+    await app.avaliar("document.querySelector('[data-aba=\"aba-recados\"]').click()");
+  });
+
   await t.test('aprovar o recado com anexos manda um PUT por arquivo, sem metadados, ligados pelo mesmo id', async () => {
     const com = ex.pngComMetadados();
     const saida = path.join(app.casa, '.local/share/orq-app/recados/anexos-saida/s9');
