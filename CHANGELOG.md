@@ -4,6 +4,13 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.6 (2026-12-28)
+
+- Security: a message from outside (channel between orchestrators) never enters the orchestrator conversation on its own; it waits in *Held by the app* until you press **Release to the orchestrator**
+- Once released, the conversation switches to Ask mode before reading it and stays there until a new conversation, also when it is reopened, branched or moved between AIs
+- After a released outside message, nothing goes out through the channel without your approval or a send you typed yourself; each message of yours authorizes one send per contact
+- With Codex the app can't guarantee Ask mode, so the message is only for you to read
+
 ## 0.29.5 (2026-12-28)
 
 - What you write while Claude or Codex is working is now read at the next step, without stopping the work, as in the terminal; before, it waited in the queue until everything ended
