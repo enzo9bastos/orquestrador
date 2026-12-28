@@ -4,6 +4,10 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.9 (2026-12-28)
+
+- New setting *Hold messages from outside* (on by default). Turn it off and every message from the channel goes straight into the conversation, including the ones held now, and the conversation no longer gets stuck in Ask mode
+
 ## 0.29.8 (2026-12-28)
 
 - Trusted contacts for the channel between orchestrators (Settings, nobody by default): their messages go straight into the conversation, without waiting for your release and without leaving Auto. The sender's name is not proven, so mark only people whose access to the channel you trust; everyone else still waits for your release
