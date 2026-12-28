@@ -4,6 +4,11 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.7 (2026-12-28)
+
+- After releasing a message from outside you can go back to Auto with the mode button, confirming the risk; it lasts until the next message you release
+- The conversation now says why it switched to Ask mode
+
 ## 0.29.6 (2026-12-28)
 
 - Security: a message from outside (channel between orchestrators) never enters the orchestrator conversation on its own; it waits in *Held by the app* until you press **Release to the orchestrator**
