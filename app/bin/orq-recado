@@ -155,10 +155,10 @@ try {
     console.log(anexos.length
       ? `recado para ${contato.nome} com ${anexos.length} anexo(s) esperando o usuário ver e aprovar na aba Recados (${r.id})${opc.autorizado ? '; --autorizado não vale para anexo' : ''}. `
         + `Metadados tirados das imagens: ${r.anexos.map((x) => `${x.nome}: ${x.retirado.length ? x.retirado.join(', ') : x.tipo === 'pdf' ? 'PDF vai como está' : 'nada a tirar'}`).join('; ')}`
-      : segurar && opc.autorizado
+      : r.estado === 'conferindo'
       ? `recado para ${contato.nome}: o app confere a autorização («${String(opc.autorizado).slice(0, 80)}») na conversa e, batendo, envia (${r.id})`
-      : segurar
-      ? `recado para ${contato.nome} esperando o usuário aprovar na aba Recados (${r.id}): ${segurar}`
+      : r.segurar
+      ? `recado para ${contato.nome} esperando o usuário aprovar na aba Recados (${r.id}): ${r.segurar}`
       : `recado para ${contato.nome} sai sem aprovação (${canal.NOME_CLASSE[classe]}) (${r.id})`);
     if (!a.pronto) console.log(`atenção: o canal ainda não está pronto: ${a.falta}`);
   } else if (cmd === 'contatos') {

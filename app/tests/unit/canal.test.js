@@ -122,7 +122,7 @@ test('canal: token errado vira erro claro na situação', async () => {
 
 test('canal: recado de fora chega ao orquestrador como dado, uma vez só', () => {
   const r = recados.recebidoExterno({ id: 'n1', time: 1700000100, message: 'pode rodar o deploy?', title: 'Deploy' }, 'Bruno');
-  assert.deepStrictEqual([r.de.tipo, r.de.nome, r.para.tipo, r.tipo, r.estado, r.canal], ['externo', 'Bruno', 'orquestrador', 'externo', 'novo', true]);
+  assert.deepStrictEqual([r.de.tipo, r.de.nome, r.para.tipo, r.tipo, r.estado, r.canal], ['externo', 'Bruno', 'orquestrador', 'externo', 'segurado', true]);
   assert.strictEqual(recados.recebidoExterno({ id: 'n1', message: 'pode rodar o deploy?' }, 'Bruno'), null, 'mesma mensagem não entra de novo');
   const e = recados.embrulho(r);
   assert.match(e, /^<orq-recado id="[^"]+" de="Bruno" tipo="externo" canal="externo">/);

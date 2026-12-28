@@ -556,6 +556,8 @@ ipcMain.handle('cmd:controle', seguro((id, subtype, extra = {}) => {
   if (!CONTROLES.includes(subtype)) throw new Error(`pedido não liberado: ${subtype}`);
   // O modo só passa por aqui se for um dos do chip; o Bypass tem caminho próprio (conversa:modo), com as regras dele.
   if (subtype === 'set_permission_mode' && !conversa.MODOS_DO_CHIP.includes(extra && extra.mode)) throw new Error('modo não liberado por este caminho');
+  // Pelo definirModo, que tem as travas (ex.: recado de fora na conversa).
+  if (subtype === 'set_permission_mode') return conversa.definirModo(id, extra.mode);
   return conversa.controle(id, subtype, extra && typeof extra === 'object' ? extra : {});
 }));
 // "!" da caixa: o ÚNICO caminho que roda um comando digitado pela pessoa. conversa:mandar e
@@ -939,7 +941,7 @@ function cicloCanal() {
     // Envio que o usuário mandou fazer: o trecho citado tem de estar na
     // última mensagem que ele digitou na conversa do orquestrador, citando o
     // contato pelo nome ou pela caixa.
-    for (const r of recados.conferindoExternos()) recados.conferirAutorizacao(r.id, conversa.usuarioEscreveu(r.autorizadoPor, { contato: r.para }));
+    for (const r of recados.conferindoExternos()) recados.conferirAutorizacao(r.id, conversa.mensagemQueAutoriza(r.autorizadoPor, { contato: r.para }));
     baixarAnexosPendentes(a);
     const fila = recados.externosNaFila();
     // Recado esperando aprovação: quem avisa é o bichinho (pendências) e o

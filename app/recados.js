@@ -291,6 +291,16 @@ function entregar(conversa, obterFrentes = () => [], { tmux = tmuxPadrao, tela =
     if (r.para.tipo === 'orquestrador') {
       if (!(o && o.vivo)) continue;
       if (r.anexo && r.anexo.estado === 'baixando') continue; // espera o anexo chegar (ou falhar) para o recado dizer o que houve
+      // Texto de fora só entra com a conversa no modo Perguntar. Sem confirmação, espera.
+      if (r.canal && r.de.tipo === 'externo') {
+        const ok = !!conversa.protegerDeFora && conversa.protegerDeFora(o.id);
+        if (ok !== true) {
+          const motivo = ok === 'motor' ? 'nesta IA o app não garante o modo Perguntar: leia aqui; o recado não vai ao orquestrador' : 'esperando a conversa entrar no modo Perguntar';
+          if (r.motivo !== motivo) mudar(r.id, { motivo });
+          continue;
+        }
+        if (r.motivo) mudar(r.id, { motivo: null });
+      }
       conversa.mandar(o.id, embrulho(r));
       mudar(r.id, { estado: 'entregue' });
       n++;
@@ -312,12 +322,14 @@ function entregar(conversa, obterFrentes = () => [], { tmux = tmuxPadrao, tela =
 }
 
 // Recado segurado pelo freio: o usuário libera e ele volta para a fila.
+// Vale para o freio e para o que chegou de fora (canal).
 function liberar(id) {
   const r = ler(5000).find((x) => x.id === id);
   if (!r) throw new Error('recado não encontrado');
   if (r.estado !== 'segurado') throw new Error('este recado não está segurado');
-  mudar(id, { estado: 'novo', motivo: null });
+  mudar(id, { estado: 'novo', motivo: null, liberadoEm: Date.now() });
 }
+const deForaLiberado = () => ler(5000).some((x) => x.canal && x.de && x.de.tipo === 'externo' && x.liberadoEm);
 
 // Põe (ou atualiza) .orq/bin/orq-recado no projeto. Arquivo com o mesmo nome
 // que não foi o app que pôs fica como está.
@@ -530,7 +542,8 @@ function embrulhoExterno(r, corpo) {
 // autorizadoPor: trecho literal da mensagem em que o usuário mandou enviar; o
 // app confere na conversa (conferindo) e, batendo, o recado sai sem aprovação.
 // Só bate se o trecho estiver na última mensagem digitada por ele e citar o
-// contato pelo nome ou pela caixa (conversa.usuarioEscreveu).
+// contato pelo nome ou pela caixa (conversa.mensagemQueAutoriza). Cada mensagem
+// autoriza um envio só por contato: o segundo texto espera você aprovar.
 // anexos: [{ nome, tipo, buf }] (quem pede já conferiu, mas aqui se confere e
 // se limpa os metadados de novo). Recado COM anexo nunca sai sozinho: espera
 // o usuário ver o que vai sair, qualquer que seja o tipo ou a autorização.
@@ -539,6 +552,9 @@ function pedirExterno({ contato, texto, titulo = null, classe = 'decisao', segur
   if (!t) throw new Error('recado vazio');
   if (!contato || !contato.caixa) throw new Error('contato desconhecido');
   if (anexos.length > canalAnexo.MAX_ANEXOS) throw new Error(`no máximo ${canalAnexo.MAX_ANEXOS} anexos por recado`);
+  // Depois que um recado de fora foi liberado, nada sai sozinho (a citação do que
+  // você digitou continua valendo, porque é conferida na conversa).
+  if (!segurar && deForaLiberado()) { segurar = 'há recado de fora na conversa: espera você aprovar'; autorizadoPor = null; }
   const id = novoId();
   let guardados = [];
   if (anexos.length) {
@@ -615,12 +631,17 @@ function voltarAtrasExterno(id, agora = Date.now()) {
   avisarOrquestradorDoEnvio(r, `O usuário voltou atrás e deixou sair o recado para ${r.para.nome} que tinha negado: «${r.texto.slice(0, 300)}». Ele sai agora pelo canal; não mande de novo.`, 'aviso');
 }
 const conferindoExternos = () => ler(5000).filter((x) => x.canal && x.para.tipo === 'externo' && x.estado === 'conferindo');
-function conferirAutorizacao(id, achou) {
+// mensagem: a hora da mensagem do usuário que autoriza (conversa.mensagemQueAutoriza), ou null.
+function conferirAutorizacao(id, mensagem) {
   const r = externoPorId(id);
   if (!r || r.estado !== 'conferindo') return;
-  if (achou && r.anexos && r.anexos.length) return; // anexo nunca sai por autorização citada
-  if (achou) mudar(id, { estado: 'na-fila', motivo: `autorizado por você na conversa: «${r.autorizadoPor}»`, semAprovacao: true });
-  else mudar(id, { estado: 'aguardando', motivo: `vai sair deste computador; ${r.segurar || 'espera você aprovar'} (a autorização citada não está na sua última mensagem, ou não cita ${r.para.nome} pelo nome ou pela caixa)` });
+  if (mensagem && r.anexos && r.anexos.length) return; // anexo nunca sai por autorização citada
+  const jaUsada = !!mensagem && ler(5000).some((x) => x.canal && x.para.tipo === 'externo' && x.para.caixa === r.para.caixa && x.mensagemAutorizadora === mensagem);
+  if (mensagem && !jaUsada) { mudar(id, { estado: 'na-fila', motivo: `autorizado por você na conversa: «${r.autorizadoPor}»`, semAprovacao: true, mensagemAutorizadora: mensagem }); return; }
+  const porque = jaUsada
+    ? `essa sua mensagem já autorizou um envio para ${r.para.nome}; este é outro`
+    : `a autorização citada não está na sua última mensagem, ou não cita ${r.para.nome} pelo nome ou pela caixa`;
+  mudar(id, { estado: 'aguardando', motivo: `vai sair deste computador; ${r.segurar || 'espera você aprovar'} (${porque})` });
 }
 // Com anexo, só sai o que o usuário aprovou (aprovadoPorUsuario, gravado ao aprovar).
 const externosNaFila = () => ler(5000).filter((x) => x.canal && x.para.tipo === 'externo' && x.estado === 'na-fila' && (!(x.anexos && x.anexos.length) || x.aprovadoPorUsuario === true));
@@ -651,7 +672,8 @@ function recebidoExterno(msg, nome) {
     // verificado: false — o nome vem de uma etiqueta autodeclarada (canal.remetente).
     de: { tipo: 'externo', nome: nome || 'remetente não identificado', verificado: false }, para: { tipo: 'orquestrador' },
     tipo: 'externo', texto: String(msg.message || '').slice(0, 8000), titulo: msg.title ? String(msg.title).slice(0, 200) : null,
-    estado: 'novo', motivo: null,
+    // Nunca entra sozinho na conversa: espera o usuário liberar na aba Recados.
+    estado: 'segurado', motivo: 'chegou de fora: só vai ao orquestrador depois que você liberar',
     // O anexo fica "baixando" até o app trazer o arquivo (ou desistir): o recado só
     // vai ao orquestrador depois, dizendo o que houve. url: só para baixar, nunca
     // carregada na tela.

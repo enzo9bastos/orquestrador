@@ -372,7 +372,8 @@ test('recebimento: baixa sem token, confere, guarda 600 numa pasta por dia e diz
 test('recebimento: o recado espera o anexo chegar (ou falhar) antes de ir ao orquestrador, e nunca vai a agente', () => {
   const r = recados.recebidoExterno({ id: 'm-anexo-2', time: 1700000001, message: 'segue', attachment: att('x.png') }, 'Bruno');
   const enviados = [];
-  const conv = { lista: () => [{ id: 'o1', orquestrador: true, vivo: true }], mandar: (id, t) => enviados.push(t) };
+  const conv = { lista: () => [{ id: 'o1', orquestrador: true, vivo: true }], mandar: (id, t) => enviados.push(t), protegerDeFora: () => true };
+  recados.liberar(r.id);
   recados.entregar(conv, () => []);
   assert.ok(!enviados.some((t) => t.includes('m-anexo-2') || t.includes(r.id)), 'baixando: ainda não entrega');
   recados.anexoFalhou(r.id, 'o servidor já apagou o anexo');
@@ -471,11 +472,12 @@ test('recebimento: a pasta dos anexos é a configurada (canalPastaAnexos); sem e
   assert.strictEqual(prontos().pastaAnexos, null);
 });
 
-test('recebimento: mensagem sem anexo é igual a antes (sem campo de anexo, entrega direto)', () => {
+test('recebimento: mensagem sem anexo é igual a antes (sem campo de anexo, entrega depois de liberado)', () => {
   const r = recados.recebidoExterno({ id: 'm-sem-anexo', time: 1700000003, message: 'só texto' }, 'Bruno');
   assert.strictEqual(r.anexo, undefined);
   const enviados = [];
-  recados.entregar({ lista: () => [{ id: 'o1', orquestrador: true, vivo: true }], mandar: (id, t) => enviados.push(t) }, () => []);
+  recados.liberar(r.id);
+  recados.entregar({ lista: () => [{ id: 'o1', orquestrador: true, vivo: true }], mandar: (id, t) => enviados.push(t), protegerDeFora: () => true }, () => []);
   const t = enviados.find((x) => x.includes(r.id));
   assert.ok(t && !/Anexo/.test(t));
 });

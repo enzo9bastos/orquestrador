@@ -14,6 +14,8 @@ const readline = require('readline');
 const { randomUUID } = require('crypto');
 const { spawn } = require('child_process');
 const config = require('./config');
+const { gravarJson } = require('./guardar-json');
+const sessoesComTextoDeFora = require('./sessoes-de-fora');
 const modelos = require('./modelos');
 const ias = require('./ias');
 const codex = require('./conversa-codex');
@@ -175,6 +177,8 @@ const detalheDoErro = (m) => (Array.isArray(m && m.content) ? m.content : []).fi
 const TEXTO_LOGIN = 'O login do Claude expirou. Entre de novo para continuar.';
 
 const MODOS_DO_CHIP = ['default', 'acceptEdits', 'auto', 'plan'];
+// Com texto de fora (canal) na conversa, só estes: cada ação pede o seu sim.
+const MODOS_DE_FORA = ['default', 'plan', 'dontAsk'];
 // Bypass ("sem perguntas"): fora da lista de propósito. Só entra por
 // definirModo, em conversa avulsa e com a opção das Configurações ligada.
 const BYPASS = 'bypassPermissions';
@@ -478,7 +482,7 @@ function perguntaSemMostrar(entrada, visto) {
 }
 
 class Conversa {
-  constructor({ id, titulo, sessao = null, orquestrador = false, modelo = null, esforco = null, anteriores = [], volta = null, motor = 'claude', sessoesMotor = {}, modo = null, rapido = null, pastasExtras = [], forkDe = null, rodada = false, pasta = null, semProjeto = false, modeloSub = null }) {
+  constructor({ id, titulo, sessao = null, orquestrador = false, modelo = null, esforco = null, anteriores = [], volta = null, motor = 'claude', sessoesMotor = {}, modo = null, rapido = null, pastasExtras = [], forkDe = null, rodada = false, pasta = null, semProjeto = false, deFora = false, sessoesDeFora = [], modeloSub = null }) {
     // Motor: quem conduz a conversa por trás ('claude' ou 'codex'). A do
     // orquestrador segue a "IA do orquestrador" da configuração; trocar de
     // motor guarda a conversa do anterior em sessoesMotor e retoma a do novo.
@@ -494,6 +498,8 @@ class Conversa {
     this.modeloSub = typeof modeloSub === 'string' && modeloSub ? modeloSub : null; // subagentes; null = igual à conversa
     this.esforco = esforco;
     // Modo de permissão vivo (o que o Claude disse no init ou no system/status).
+    this.deFora = deFora === true;
+    this.sessoesDeFora = Array.isArray(sessoesDeFora) ? sessoesDeFora : [];
     this.modo = typeof modo === 'string' && /^\w+$/.test(modo) ? modo : null;
     // Fila da caixa: o que o usuário manda com o motor trabalhando espera aqui e
     // vai quando o turno acaba. Cada item: { id, texto, imagens, exibir, ja, uuid, entregue }.
@@ -554,6 +560,8 @@ class Conversa {
     this.historico = null; // de onde veio o histórico mostrado e até onde foi lido (carregarAnteriores)
     this.pendentes = new Map(); // request_id → control_request ainda sem resposta
     this.visto = { texto: false, midia: false, cobrou: false }; // o que o usuário viu nesta vez (perguntaSemMostrar)
+    // Reaberta, ramificada ou voltada de uma sessão com texto de fora: a marca vem junto.
+    if (this.deFora || [sessao, this.forkDe, this.volta && this.volta.de].some(sessoesComTextoDeFora.tem)) this.marcarDeFora();
     this.info = { motor: this.motor, modelo: this.motor === 'codex' ? modelo : modelo ? emUso(modelo) : modeloPadrao(), esforco: esforco || (this.motor === 'codex' ? null : esforcoPadrao()), pasta: this.pasta, contexto: null, janela: null, uso5h: null, uso7d: null, modo: modoDeSubida(this.modo), rodada: this.rodada, rapido: this.rapido, fila: [], filaParada: false, shell: false, rotuloLongo: null, ocupado: false };
   }
 
@@ -568,6 +576,7 @@ class Conversa {
     this.sessao = this.sessoesMotor[quer] || null;
     delete this.sessoesMotor[quer];
     this.volta = null;
+    if (sessoesComTextoDeFora.tem(this.sessao)) this.marcarDeFora();
     this.modeloEscolhido = null; // a escolha é de um motor só: o outro não conhece o modelo
     Object.assign(this.info, { motor: quer, modelo: quer === 'codex' ? null : modeloPadrao(), esforco: this.esforco || (quer === 'codex' ? null : esforcoPadrao()), contexto: null, janela: null, uso5h: null, uso7d: null, rotuloLongo: null });
     gravarLista();
@@ -1002,6 +1011,7 @@ class Conversa {
         }
         return;
       case 'conversation_reset':
+        this.limparDeFora();
         // /clear (e afins): a conversa recomeça no mesmo processo. A tela
         // limpa e fica a divisória; a sessão nova chega pelo init.
         this.eventos = [];
@@ -1512,7 +1522,7 @@ class Conversa {
     let resposta;
     if (plano && decisao.permitir) {
       const editado = typeof decisao.plano === 'string' && decisao.plano.trim() ? decisao.plano.slice(0, 200000) : null;
-      const modo = ['auto', 'default'].includes(decisao.modo) ? decisao.modo : null;
+      const modo = this.deFora ? 'default' : ['auto', 'default'].includes(decisao.modo) ? decisao.modo : null;
       resposta = { behavior: 'allow', updatedInput: editado ? { ...p.entrada, plan: editado } : p.entrada,
         ...(modo ? { updatedPermissions: [{ type: 'setMode', mode: modo, destination: 'session' }] } : {}), decisionClassification: 'user_temporary' };
     } else if (plano && decisao.continuarPlano) {
@@ -1825,6 +1835,7 @@ class Conversa {
   // /new, /clear e /archive no Codex: thread nova na mesma conversa do app; a
   // anterior vai para "anteriores" (continua no histórico do Codex).
   threadNova() {
+    this.limparDeFora();
     if (this.sessao) this.anteriores = [...(this.anteriores || []), this.sessao].slice(-20);
     this.sessao = null;
     gravarLista();
@@ -1846,9 +1857,41 @@ class Conversa {
     if (typeof m !== 'string' || !/^\w+$/.test(m)) return;
     // A tela (chip de modo) mostra o que o Claude confirmou.
     if (this.info.modo !== m) { this.info.modo = m; this.avisarInfo(); }
+    // Algo afrouxou o modo (ex.: "sempre permitir") com texto de fora na conversa: volta.
+    if (this.deFora && !MODOS_DE_FORA.includes(m)) { this.pedirPerguntar(); return; }
     if (m === this.modo) return;
     this.modo = m;
     gravarLista();
+  }
+
+  pedirPerguntar() {
+    if (this.proc) Promise.resolve(this.controle('set_permission_mode', { mode: 'default' })).catch((e) => console.error('[conversa] modo Perguntar:', e.message));
+  }
+  // Com o Claude parado: a conversa vai abrir uma sessão com texto de fora. Já sobe no modo
+  // Perguntar; pedir a troca só depois de subir deixaria uma mensagem passar no modo do app.
+  marcarDeFora() {
+    this.deFora = true;
+    if (MODOS_DE_FORA.includes(this.modo)) return;
+    this.modo = 'default';
+    if (this.info) this.info.modo = this.modo;
+  }
+  // Antes de entregar um recado de fora. true: já está no modo Perguntar (ou mais
+  // fechado); false: pediu a troca, o recado espera; 'motor': não há como garantir.
+  protegerDeFora() {
+    if (this.motor !== 'claude') return 'motor';
+    if (!this.deFora) { this.deFora = true; gravarLista(); }
+    if (MODOS_DE_FORA.includes(this.info.modo)) {
+      if (this.modo !== this.info.modo) { this.modo = this.info.modo; gravarLista(); }
+      return true;
+    }
+    this.pedirPerguntar();
+    return false;
+  }
+  // Conversa nova (/clear, fim da rodada, /exit): o texto de fora saiu do contexto.
+  limparDeFora() {
+    if (!this.deFora) return;
+    if (this.sessao) this.sessoesDeFora = [...this.sessoesDeFora, this.sessao].slice(-20);
+    this.deFora = false;
   }
 
   // Troca o modo de permissão ao vivo (chip da barra). O Claude confirma pelo
@@ -1859,6 +1902,7 @@ class Conversa {
   // troca em seguida. Num reinício o modo volta ao do app (modoDeSubida).
   async definirModo(modo) {
     if (this.motor === 'codex') throw new Error('o modo de permissão é do Claude; no Codex ele vem da configuração do Codex');
+    if (this.deFora && !MODOS_DE_FORA.includes(modo)) throw new Error('há um recado de fora nesta conversa: ela fica no modo Perguntar; comece uma conversa nova (/clear) para mudar');
     if (modo === BYPASS) {
       if (this.orquestrador) throw new Error('o modo sem perguntas nunca vale para o orquestrador');
       if (!bypassLigado()) throw new Error('o modo sem perguntas está desligado nas Configurações');
@@ -1871,6 +1915,7 @@ class Conversa {
   // próxima abertura o orquestrador começa uma conversa nova (e a rodada, no
   // botão Iniciar) em vez de retomar esta. A conversa continua no histórico do Claude.
   encerrar() {
+    this.limparDeFora();
     this.rodada = false; this.info.rodada = false; // a rodada acabou com a sessão
     if (this.sessao) { this.anteriores = [...(this.anteriores || []), this.sessao].slice(-20); this.sessao = null; }
     if (this.proc) { this.proc.encerrando = true; this.proc.stdin.end(); this.proc.kill(); this.proc = null; }
@@ -1896,6 +1941,7 @@ class Conversa {
     this.registrar({ tipo: 'encerrada', conversa: true, podeVoltar: tinhaSessao });
   }
   encerrarSemAviso() {
+    this.limparDeFora();
     this.rodada = false; this.info.rodada = false;
     if (this.sessao) { this.anteriores = [...(this.anteriores || []), this.sessao].slice(-20); this.sessao = null; }
     if (this.proc) { this.proc.encerrando = true; this.proc.stdin.end(); this.proc.kill(); this.proc = null; }
@@ -1909,6 +1955,7 @@ class Conversa {
   reabrirAnterior() {
     if (this.proc || this.sessao || !(this.anteriores || []).length) return false;
     this.sessao = this.anteriores.pop();
+    if (this.sessoesDeFora.includes(this.sessao) || sessoesComTextoDeFora.tem(this.sessao)) this.marcarDeFora();
     gravarLista();
     this.iniciar();
     return true;
@@ -1956,9 +2003,12 @@ class Conversa {
 // --- lista guardada -----------------------------------------------------
 function gravarLista() {
   fs.mkdirSync(CACHE, { recursive: true });
+  // Antes da lista: cair entre as duas gravações deixa marca a mais, nunca a menos.
+  sessoesComTextoDeFora.marcar([...conversas.values()].flatMap((c) => [...c.sessoesDeFora, ...(c.deFora ? [c.sessao, c.forkDe, c.volta && c.volta.de] : [])]));
   const lista = [...conversas.values()].map((c) => ({ id: c.id, titulo: c.titulo, sessao: c.sessao, orquestrador: c.orquestrador, modelo: c.modeloEscolhido, esforco: c.esforco, anteriores: c.anteriores, volta: c.volta || undefined, motor: c.motor !== 'claude' ? c.motor : undefined, sessoesMotor: Object.keys(c.sessoesMotor || {}).length ? c.sessoesMotor : undefined, modo: c.modo && c.modo !== MODO_APP ? c.modo : undefined,
     rapido: c.rapido !== null ? c.rapido : undefined, pastasExtras: c.pastasExtras.length ? c.pastasExtras : undefined, forkDe: c.forkDe || undefined, rodada: c.rodada || undefined,
-    pasta: c.pasta !== PASTA ? c.pasta : undefined, semProjeto: c.semProjeto || undefined, modeloSub: c.modeloSub || undefined }));
+    pasta: c.pasta !== PASTA ? c.pasta : undefined, semProjeto: c.semProjeto || undefined, modeloSub: c.modeloSub || undefined,
+    deFora: c.deFora || undefined, sessoesDeFora: c.sessoesDeFora.length ? c.sessoesDeFora : undefined }));
   fs.writeFileSync(ARQ_LISTA, JSON.stringify(lista, null, 2) + '\n');
 }
 
@@ -1972,6 +2022,11 @@ function carregarLista() {
     lista.unshift({ id: 'orquestrador', titulo: 'Orquestrador', sessao, orquestrador: true });
   }
   for (const c of lista) conversas.set(c.id, new Conversa(c));
+  // Sem saber quais tinham, contam todas as do orquestrador: recado de fora só entra nele.
+  if (sessoesComTextoDeFora.estavaEstragado()) {
+    sessoesComTextoDeFora.marcar([...sessoesDoOrquestrador()]);
+    for (const c of conversas.values()) if (sessoesComTextoDeFora.tem(c.sessao)) c.marcarDeFora();
+  }
   gravarLista();
 }
 
@@ -1990,15 +2045,20 @@ const citaPalavra = (texto, palavra) => {
   const p = normalizar(palavra).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return !!p && new RegExp(`(?<![\\p{L}\\p{N}])${p}(?![\\p{L}\\p{N}])`, 'u').test(texto);
 };
-function usuarioEscreveu(trecho, { janelaMs = 60 * 60 * 1000, agora = Date.now(), contato = null } = {}) {
+function usuarioEscreveu(trecho, opcoes) {
+  return mensagemQueAutoriza(trecho, opcoes) !== null;
+}
+// Qual mensagem dele tem o trecho: a hora dela (identifica a mensagem, para
+// uma autorização valer um envio só por contato), ou null se nenhuma serve.
+function mensagemQueAutoriza(trecho, { janelaMs = 60 * 60 * 1000, agora = Date.now(), contato = null } = {}) {
   const alvo = normalizar(trecho);
-  if (alvo.length < 15) return false;
+  if (alvo.length < 15) return null;
   // O contato pelo nome inteiro, pelo primeiro nome (o usuário escreve "Bruno"
   // para o contato "Bruno Lima") ou pela caixa.
   const primeiro = contato && String(contato.nome || '').trim().split(/\s+/)[0];
-  if (contato && ![contato.nome, primeiro && primeiro.length >= 3 ? primeiro : null, contato.caixa].some((x) => x && citaPalavra(alvo, x))) return false;
+  if (contato && ![contato.nome, primeiro && primeiro.length >= 3 ? primeiro : null, contato.caixa].some((x) => x && citaPalavra(alvo, x))) return null;
   const o = [...conversas.values()].find((c) => c.orquestrador);
-  if (!o) return false;
+  if (!o) return null;
   let ultima = null; // a mais recente digitada por ele
   for (const e of o.eventos) {
     if (e.tipo !== 'user' || e.sub || !e.message) continue;
@@ -2006,8 +2066,8 @@ function usuarioEscreveu(trecho, { janelaMs = 60 * 60 * 1000, agora = Date.now()
     if (t == null || /^\s*[</]/.test(t)) continue;
     if (!ultima || (e.ts || 0) >= ultima.ts) ultima = { ts: e.ts || 0, t };
   }
-  if (!ultima || ultima.ts < agora - janelaMs) return false;
-  return normalizar(ultima.t).includes(alvo);
+  if (!ultima || ultima.ts < agora - janelaMs) return null;
+  return normalizar(ultima.t).includes(alvo) ? ultima.ts : null;
 }
 
 function pegar(id) {
@@ -2075,11 +2135,11 @@ async function ramificar(id, primeira = '') {
     const r = await c.codex('thread/fork', {});
     const tid = (r && r.thread && r.thread.id) || (r && r.threadId);
     if (!tid) throw new Error('o Codex não devolveu a conversa nova');
-    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, motor: 'codex', sessao: tid, pasta: c.pasta, modelo: c.modeloEscolhido });
+    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, motor: 'codex', sessao: tid, pasta: c.pasta, modelo: c.modeloEscolhido, deFora: c.deFora });
   } else {
     const de = c.sessao || (c.volta && c.volta.de);
     if (!de) throw new Error('esta conversa ainda não começou: não há o que copiar');
-    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, forkDe: de, modelo: c.modeloEscolhido, modeloSub: c.modeloSub, esforco: c.esforco, pasta: c.pasta, semProjeto: c.semProjeto });
+    nova = new Conversa({ id: `c${Date.now().toString(36)}`, titulo, forkDe: de, modelo: c.modeloEscolhido, modeloSub: c.modeloSub, esforco: c.esforco, pasta: c.pasta, semProjeto: c.semProjeto, deFora: c.deFora });
   }
   conversas.set(nova.id, nova);
   gravarLista();
@@ -2201,7 +2261,7 @@ function encerrarTodas() {
 carregarLista();
 
 module.exports = {
-  usuarioEscreveu, _pegar: (id) => pegar(id),
+  usuarioEscreveu, mensagemQueAutoriza, _pegar: (id) => pegar(id),
   // { lote: true }: os envios de cada conversa se juntam num `conversa:lote` a cada 50 ms (envios.js).
   ligar: (fn, opc) => { enviarTela = opc && opc.lote ? require('./envios').criarLote({ enviar: fn }).enviar : fn; },
   ligarAvisos: (fn) => { avisar = fn; },
@@ -2228,6 +2288,7 @@ module.exports = {
   voltarComArquivos: (id, ordemDoFim, texto, escopo) => pegar(id).voltarComArquivos(ordemDoFim, texto, escopo),
   configurar: (id, o) => pegar(id).configurar(o || {}),
   definirModo: (id, modo) => pegar(id).definirModo(modo),
+  protegerDeFora: (id) => pegar(id).protegerDeFora(),
   MODOS_DO_CHIP,
   // porque 'login': o "Tentar de novo" do cartão do login recusado. O aviso entra depois do
   // redesenho (a conversa volta do que o Claude guardou), para não sumir com ele.

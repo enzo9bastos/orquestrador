@@ -557,6 +557,10 @@ posterior puede leer — sea cual sea la IA en la que corra. Todo son archivos l
     código de la app, sin recodificar** (el mismo código corre en el comando `orq-recado` y otra vez justo antes del
     envío); un PDF va tal cual. Se envía la copia que aprobaste: si el archivo cambió, no sale. Un adjunto no sale por
     el aprobar rápido del ayudante ni por la tarjeta del chat: solo desde la pestaña Mensajes, donde ves la miniatura.
+  - **Nada de fuera entra solo.** El mensaje que llega espera en *Held by the app* hasta que pulses *Release to the
+    orchestrator*. Entonces la conversación pasa al modo Preguntar **antes** de leerlo y sigue en él hasta una
+    conversación nueva (`/clear`); desde ahí, nada sale por el canal sin tu aprobación o un envío que tú mismo
+    escribiste. En Codex, donde la app no garantiza ese modo, el mensaje es solo para que lo leas.
   - **Recepción.** El adjunto que llega se descarga (solo del mismo servidor, sin redirecciones, png/jpg/webp/pdf por
     los bytes, con límite de tamaño y tiempo) a la carpeta de Configuración (`canalPastaAnexos`; por defecto
     `~/.local/share/orq-app/anexos-canal/AAAA-MM-DD/`, carpeta 700, archivo 600, nombre seguro, nunca sobrescribe). La

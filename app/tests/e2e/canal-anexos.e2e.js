@@ -177,15 +177,25 @@ test('ciclo com servidor falso: a mensagem com anexo chega, é baixada e mostrad
   await app.avaliar("document.querySelector('[data-aba=\"aba-recados\"]').click()");
 
   await t.test('baixou sem token, guardou em 600 e a tela mostra a imagem do arquivo local', async () => {
-    await app.esperar("!!document.querySelector('#recados-linha img.recado-miniatura')", 20000);
+    await app.esperar("!!document.querySelector('#recados-segurados-linha img.recado-miniatura')", 20000);
     await app.avaliar('window.__orqRecados.carregar()');
-    await app.esperar("(document.querySelector('#recados-linha img.recado-miniatura') || {}).naturalWidth === 160", 10000);
+    await app.esperar("(document.querySelector('#recados-segurados-linha img.recado-miniatura') || {}).naturalWidth === 160", 10000);
     assert.deepStrictEqual(downloads.map((d) => d.auth), [null]);
     const dia = fs.readdirSync(path.join(app.casa, '.local/share/orq-app/anexos-canal'));
     assert.strictEqual(dia.length, 1);
     const arq = path.join(app.casa, '.local/share/orq-app/anexos-canal', dia[0], 'print.png');
     assert.ok(fs.readFileSync(arq).equals(PNG));
     assert.deepStrictEqual([fs.statSync(arq).mode & 0o777, fs.statSync(path.dirname(arq)).mode & 0o777], [0o600, 0o700]);
+  });
+
+  await t.test('o recado de fora só entra na conversa depois do "Liberar", e com ela no modo Perguntar', async () => {
+    await app.avaliar("window.orq.conversa.mandar('orquestrador', 'oi')");
+    await app.esperar("window.orq.conversa.lista().then((l) => l.some((c) => c.orquestrador && c.vivo))", 15000);
+    await app.espera(3500); // mais de um ciclo de entrega
+    assert.strictEqual(await app.avaliar("document.querySelectorAll('#mensagens .msg-bastidor-externo').length"), 0, 'entrou sem liberar');
+    await app.avaliar("document.querySelector('#recados-segurados-linha [data-rc-liberar]').click()");
+    await app.esperar("document.querySelectorAll('#mensagens .msg-bastidor-externo').length === 1", 15000);
+    assert.match(await app.avaliar("window.orq.comandos.controle('orquestrador', 'set_permission_mode', { mode: 'auto' }).then((r) => JSON.stringify(r))"), /modo Perguntar/);
   });
 
   await t.test('aprovar o recado com anexos manda um PUT por arquivo, sem metadados, ligados pelo mesmo id', async () => {

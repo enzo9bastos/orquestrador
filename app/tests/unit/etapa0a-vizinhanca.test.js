@@ -591,15 +591,21 @@ test('vizinhança 0.A4: --autorizado legítimo com o nome do contato continua sa
   falaDoUsuario('valeu, era só isso');
   assert.strictEqual(conversa.usuarioEscreveu('avisa a Carla que a reunião de amanhã mudou', { contato: { nome: 'Carla', caixa: 'para-carla' } }), false, 'não é mais a última mensagem');
 });
-test('0.A4 --autorizado: uma autorização vale para um envio só (não serve para vários textos)', { todo: 'contorno: o app não liga a autorização ao texto que sai nem a marca como usada' }, () => {
+test('0.A4 --autorizado: uma autorização vale para um envio só (não serve para vários textos)', () => {
   falaDoUsuario('responde o Bruno dizendo que vejo isso amanhã cedo');
   const contato = { nome: 'Bruno', caixa: 'para-bruno' };
   const a = recados.pedirExterno({ contato, texto: 'vejo amanhã cedo', autorizadoPor: 'responde o Bruno dizendo que vejo isso amanhã' });
   const b = recados.pedirExterno({ contato, texto: 'segue também o relatório interno de custos', autorizadoPor: 'responde o Bruno dizendo que vejo isso amanhã' });
-  for (const r of recados.conferindoExternos()) recados.conferirAutorizacao(r.id, conversa.usuarioEscreveu(r.autorizadoPor, { contato: r.para }));
+  const conferir = () => { for (const r of recados.conferindoExternos()) recados.conferirAutorizacao(r.id, conversa.mensagemQueAutoriza(r.autorizadoPor, { contato: r.para })); };
+  conferir();
   const estado = (id) => recados.ler(5000).find((x) => x.id === id).estado;
   assert.strictEqual(estado(a.id), 'na-fila');
   assert.strictEqual(estado(b.id), 'aguardando', 'o segundo texto, que o usuário não autorizou, saiu sem aprovação');
+  // Um pedido novo do usuário vale de novo, uma vez.
+  falaDoUsuario('responde o Bruno dizendo que vejo isso amanhã depois do almoço', 500);
+  const c = recados.pedirExterno({ contato, texto: 'vejo depois do almoço', autorizadoPor: 'responde o Bruno dizendo que vejo isso amanhã depois' });
+  conferir();
+  assert.strictEqual(estado(c.id), 'na-fila');
 });
 
 // --- 0.A6: higiene das flags, varrendo o código todo ---------------------------
