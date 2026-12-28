@@ -4,6 +4,13 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.5 (2026-12-28)
+
+- What you write while Claude or Codex is working is now read at the next step, without stopping the work, as in the terminal; before, it waited in the queue until everything ended
+- The waiting bubble says "will be read at the next step"; **Remove** takes it back while unread, and **Esc** stops the work and keeps unread messages waiting
+- Messages read mid-work stay in the conversation when you reopen it
+- Settings: *Read your messages while working* (on by default)
+
 ## 0.29.4 (2026-12-22)
 
 - Conversations running on Codex now list the Codex models, taken from Codex itself, so new ones show up on their own
