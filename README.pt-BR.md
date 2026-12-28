@@ -76,10 +76,12 @@ há terminal para vigiar.
   *Encerrar esta conversa*. Com a janela estreita, os chips ficam só com o ícone. Cada resposta mostra o horário
   ao lado do nome do Claude.
 - **Enquanto o Claude trabalha**, uma faixa de atividade acima da caixa diz o que ele faz agora, quantas tarefas
-  rodam em segundo plano e quantas mensagens suas esperam, com o **Parar** (<kbd>Esc</kbd>). O <kbd>Enter</kbd> passa
-  a **pôr na fila** (balão tracejado com *Enviar já* e *Tirar*, mostrando as miniaturas das prints que a mensagem leva; a fila anda uma mensagem por turno) e o
-  <kbd>Ctrl</kbd>+<kbd>Enter</kbd> **corrige o rumo**: interrompe e manda aquela mensagem na frente. Se você mesmo
-  parar o Claude, a fila espera por você em vez de disparar.
+  rodam em segundo plano e quantas mensagens suas esperam, com o **Parar** (<kbd>Esc</kbd>). O que você
+  manda nessa hora é **lido no próximo passo, sem parar o trabalho**, como no terminal: um balão tracejado (com
+  *Enviar já*, *Tirar* e as miniaturas das prints) mostra a mensagem até o Claude ler. O
+  <kbd>Ctrl</kbd>+<kbd>Enter</kbd> para o Claude e manda aquela mensagem na hora. Se você mesmo parar o Claude, o que
+  ele não leu espera por você em vez de disparar. Prefere que esperem o trabalho acabar? Desligue *Ler suas mensagens
+  no meio do trabalho* nas Configurações.
 - **O Esc faz uma coisa por vez**: fecha o que está por cima (um menu, um popup) e só depois interrompe o Claude.
   Nunca interrompe com você num terminal ou em outro campo. A linha sob a caixa diz sempre o que as teclas
   fazem, e *? Atalhos* (<kbd>Ctrl</kbd>+<kbd>/</kbd>) lista todos.

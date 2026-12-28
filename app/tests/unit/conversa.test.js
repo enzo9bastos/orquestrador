@@ -184,3 +184,22 @@ test('conversa: o trecho de autorização tem de estar numa mensagem digitada pe
   assert.strictEqual(conversa.usuarioEscreveu('avisa'), false, 'trecho curto demais');
   assert.strictEqual(conversa.usuarioEscreveu('organizar assim e apagar tudo'), false, 'trecho que ele não escreveu');
 });
+
+// Como o Claude 2.1.358 grava a mensagem lida no meio do trabalho: um anexo, não uma linha "user".
+test('mensagem lida no meio do trabalho: continua na conversa reaberta, e o ✎ dela corta depois do passo que terminou', () => {
+  const dir = require('path').join(process.env.HOME, '.claude', 'projects', '-qualquer');
+  require('fs').mkdirSync(dir, { recursive: true });
+  const l = [
+    { type: 'user', uuid: 'u1', message: { role: 'user', content: 'faça tudo' } },
+    { type: 'assistant', uuid: 'a1', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }] } },
+    { type: 'user', uuid: 'r1', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'pronto' }] } },
+    { type: 'attachment', uuid: 'q1', attachment: { type: 'queued_command', commandMode: 'prompt', prompt: 'muda isto', source_uuid: 's1' } },
+    { type: 'attachment', uuid: 'q2', attachment: { type: 'queued_command', commandMode: 'task-notification', prompt: 'aviso interno' } },
+    { type: 'assistant', uuid: 'a2', message: { role: 'assistant', content: [{ type: 'text', text: 'mudei' }] } },
+  ];
+  require('fs').writeFileSync(require('path').join(dir, 'S-meio.jsonl'), l.map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const textos = conversa._historico('S-meio').filter((e) => e.tipo === 'user' && typeof e.message.content === 'string').map((e) => e.message.content);
+  assert.deepStrictEqual(textos, ['faça tudo', 'muda isto']);
+  assert.deepStrictEqual(conversa._pontoDeVoltaArquivo('S-meio', 0, 'muda isto'), { ate: 'r1', texto: 'muda isto' });
+  assert.deepStrictEqual(conversa._pontoDeVoltaArquivo('S-meio', 1, 'faça tudo'), { ate: null, texto: 'faça tudo' });
+});

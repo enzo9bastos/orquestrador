@@ -20,6 +20,9 @@ const PADRAO = {
   // "!comando" na caixa roda um comando do usuário no computador dele (como no terminal
   // do Claude Code). Vem desligado: sem ligar, texto começando com "!" é só uma mensagem.
   comandoNaCaixa: false,
+  // Mensagem mandada com o motor trabalhando: ligado, ele a lê no próximo passo, sem parar o que
+  // faz (como no terminal); desligado, ela espera na fila do app até o turno acabar.
+  lerNoMeio: true,
   // O Claude guarda um ponto de volta dos arquivos a cada mensagem (como no terminal), para
   // o ✎ poder voltar também os arquivos. Vale para conversas abertas depois de mudar.
   pontosDeVolta: true,
@@ -282,7 +285,7 @@ function validar(m) {
       case 'idioma': aceitar(k, ['pt-BR', 'en'].includes(v), v); break;
       case 'destaque': aceitar(k, /^#[0-9a-f]{6}$/i.test(v || ''), String(v).toLowerCase()); break;
       case 'mostrarBichinho': aceitar(k, typeof v === 'boolean', v); break;
-      case 'mostrarBypass': case 'shiftTabTrocaModo': case 'comandoNaCaixa': case 'teclasNosCartoes': case 'pontosDeVolta': aceitar(k, typeof v === 'boolean', v); break;
+      case 'mostrarBypass': case 'shiftTabTrocaModo': case 'comandoNaCaixa': case 'lerNoMeio': case 'teclasNosCartoes': case 'pontosDeVolta': aceitar(k, typeof v === 'boolean', v); break;
       case 'iniciarDesligar': aceitar(k, ['barra', 'menu'].includes(v), v); break;
       case 'conversasAoFechar': aceitar(k, ['pausadas', 'saem'].includes(v), v); break;
       case 'atalhosColunas': aceitar(k, atalhosColunasOk(v) && !Object.values(atalhosComo(m).soltos).filter(Boolean).some((a) => [v.agentes, v.demandas].includes(a)), () => ({ agentes: v.agentes, demandas: v.demandas })); break;

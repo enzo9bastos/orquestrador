@@ -11,6 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
+const { randomUUID } = require('crypto');
 const { spawn } = require('child_process');
 const config = require('./config');
 const modelos = require('./modelos');
@@ -250,6 +251,9 @@ function arqTranscript(sessao) {
 // Lê de trás para frente, em páginas, só o que cabe nas últimas 600 mensagens:
 // uma sessão de 120 MB abre sem ser lida inteira.
 const MAX_HISTORICO = 600;
+// Mensagem que o Claude leu no meio do trabalho: ele a grava como anexo, não como linha "user".
+const lidaNoMeio = (d) => d.type === 'attachment' && !d.isSidechain && !!d.attachment && d.attachment.type === 'queued_command'
+  && (d.attachment.commandMode || 'prompt') === 'prompt' && (typeof d.attachment.prompt === 'string' || Array.isArray(d.attachment.prompt));
 function historicoDoTranscript(sessao, ate = null) { return paginaDoHistorico(sessao, ate).eventos; }
 // Uma página do histórico (até 600 mensagens), a mais nova primeiro na leitura:
 //   { eventos, inicio, haMais }
@@ -282,6 +286,10 @@ function paginaDoHistorico(sessao, ate = null, antesDe = null) {
         if (comShell.resto.trim()) lista.push({ tipo: 'user', message: { ...d.message, content: comShell.resto }, antigo: true, ts });
         for (const b of [...comShell.blocos].reverse()) lista.push({ tipo: 'shell', estado: 'fim', comando: b.comando, saida: b.saida, erro: b.erro, antigo: true, ts });
       } else lista.push({ tipo: d.type, message: d.type === 'assistant' ? mostrar.paraTela(d.message) : d.message, antigo: true, ts });
+    } else if (lidaNoMeio(d)) {
+      const c = d.attachment.prompt;
+      const s = typeof c === 'string' && c.startsWith('<bash-input>') ? shell.separar(c) : null;
+      lista.push({ tipo: 'user', message: { role: 'user', content: s && s.blocos.length ? s.resto : c }, antigo: true, ts });
     } else if (d.type === 'system' && d.subtype === 'local_command' && typeof d.content === 'string' && !d.isSidechain) {
       // Comando local (/rename, /memory…): o Claude grava o comando e a saída como linhas
       // de sistema (forma do 2.1.326). Viram o mesmo que aparece ao vivo, montado abaixo.
@@ -342,21 +350,27 @@ function itemDoTranscript(l) {
   try { d = JSON.parse(l); } catch { return null; }
   if (d.isSidechain || !d.uuid) return null;
   if (d.type === 'assistant') return { assistant: d.uuid };
-  if (d.type !== 'user' || d.isMeta || !d.message) return null;
-  const t = textoDoPrompt(d.message.content);
+  // Lida no meio do trabalho: o corte dela é o passo que terminou logo antes (o resultado da
+  // ferramenta), não a resposta do Claude, que ficaria com uma ferramenta sem resultado.
+  const meio = lidaNoMeio(d);
+  if (!meio && (d.type !== 'user' || d.isMeta || !d.message)) return null;
+  const c = meio ? d.attachment.prompt : d.message.content;
+  if (Array.isArray(c) && c.some((b) => b && b.type === 'tool_result')) return { passo: d.uuid };
+  const t = textoDoPrompt(c);
   if (t == null) return null;
   const tt = t.trim();
   if (!tt || /^<(orq-|command-|local-command|system-reminder|task-notification)/.test(tt) || tt.startsWith('/')) return null;
-  return { prompt: { uuid: d.uuid, texto: tt, antes: undefined } };
+  return { prompt: { uuid: (meio && d.attachment.source_uuid) || d.uuid, texto: tt, antes: undefined, ...(meio ? { meio } : {}) } };
 }
 function promptsDoTranscript(linhas) {
   const lista = [];
-  let antes = null;
+  let antes = null, passo = null;
   for (const l of linhas) {
     const it = itemDoTranscript(l);
     if (!it) continue;
-    if (it.assistant) antes = it.assistant;
-    else lista.push({ ...it.prompt, antes });
+    if (it.assistant) antes = passo = it.assistant;
+    else if (it.passo) passo = it.passo;
+    else { const { meio, ...p } = it.prompt; lista.push({ ...p, antes: meio ? passo : antes }); }
   }
   return lista;
 }
@@ -377,6 +391,12 @@ function pontoDeVoltaDeTras(deTras, ordemDoFim, textoBalao, comUuid = false) {
   for (const l of deTras) {
     const it = itemDoTranscript(l);
     if (!it) continue;
+    if (it.passo) {
+      for (const p of semAntes) if (p.meio) p.antes = it.passo;
+      semAntes = semAntes.filter((p) => !p.meio);
+      if (escolhido && escolhido.antes !== undefined) break;
+      continue;
+    }
     if (it.assistant) {
       for (const p of semAntes) p.antes = it.assistant;
       semAntes = [];
@@ -476,11 +496,14 @@ class Conversa {
     // Modo de permissão vivo (o que o Claude disse no init ou no system/status).
     this.modo = typeof modo === 'string' && /^\w+$/.test(modo) ? modo : null;
     // Fila da caixa: o que o usuário manda com o motor trabalhando espera aqui e
-    // vai quando o turno acaba. Cada item: { id, texto, imagens, exibir, ja }.
+    // vai quando o turno acaba. Cada item: { id, texto, imagens, exibir, ja, uuid, entregue }.
+    // entregue: já está com o Claude, que a lê no próximo passo (config lerNoMeio); sai da fila
+    // quando ele diz que leu (o eco com o uuid dela).
     // "ja" = enviar já (vai na frente). filaParada: o usuário parou o motor, e a
     // fila só volta a andar quando ele mandar algo.
     this.fila = [];
     this.filaParada = false;
+    this.mandadas = new Set(); // uuid das mensagens escritas neste processo (o eco delas não vira balão)
     // "!" da caixa: o comando do usuário que está rodando e as saídas que ainda vão ao
     // modelo (junto com a próxima mensagem digitada). Só na memória.
     this.shellRodando = null;
@@ -559,12 +582,15 @@ class Conversa {
     if (this.eventos.length > teto) this.eventos = this.eventos.slice(-(teto - 1000));
     this.enviar('conversa:evento', ev);
   }
-  avisarInfo() { this.info.modeloEscolhido = this.modeloEscolhido; this.info.modeloSub = this.modeloSub; this.enviar('conversa:info', this.info); avisarLista(); }
+  avisarInfo() { this.info.lerNoMeio = config.ler().lerNoMeio !== false; this.info.modeloEscolhido = this.modeloEscolhido; this.info.modeloSub = this.modeloSub; this.enviar('conversa:info', this.info); avisarLista(); }
 
   argumentos() {
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
       '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', modoDeSubida(this.modo),
-      '--append-system-prompt', INSTRUCAO_MIDIA, ...mostrar.argumentos()];
+      '--append-system-prompt', INSTRUCAO_MIDIA, ...mostrar.argumentos(),
+      // O Claude devolve cada mensagem na hora em que a lê: é como o app sabe que a mandada no
+      // meio do trabalho já foi lida (conferido no 2.1.358).
+      '--replay-user-messages'];
     if (this.modeloEscolhido) args.push('--model', this.modeloEscolhido);
     if (this.esforco) args.push('--effort', this.esforco);
     // Modo rápido: no modo -p o Claude só libera com o fastMode nas flags.
@@ -868,12 +894,14 @@ class Conversa {
     this.info.fundo = 0;
     // A versão é a do processo novo: só vale depois do init dele.
     this.versaoViva = null; this.pedidosEnviados.clear(); this.capPendentes = [];
+    this.mandadas.clear();
+    this.devolverEntregues();
     let iniciou = false;
     proc.on('error', (e) => this.registrar({ tipo: 'erro', texto: `Não consegui abrir o Claude: ${e.message}` }));
     let erroTexto = '';
     proc.stderr.on('data', (d) => { erroTexto = (erroTexto + d).slice(-4000); });
     proc.on('exit', (codigo) => {
-      if (this.proc === proc) { this.proc = null; this.recusarControles('o Claude saiu'); }
+      if (this.proc === proc) { this.proc = null; this.recusarControles('o Claude saiu'); this.devolverEntregues(); }
       let expirou = false;
       if (proc.reiniciando) return; // /restart ou voltar: já subiu outro
       if (proc.encerrando) return;  // rodada desligada: encerrar() já avisou
@@ -1032,6 +1060,7 @@ class Conversa {
         return;
       }
       case 'user':
+        if (d.isReplay && this.mandadas.has(d.uuid)) { this.leuDaFila(d.uuid); return; }
         this.registrar({ tipo: 'user', message: d.message, sub: d.parent_tool_use_id || null });
         return;
       case 'rate_limit_event': {
@@ -1240,19 +1269,27 @@ class Conversa {
     this.avisarInfo();
     this.ultimoMandado = imagens.length ? '' : String(texto || ''); // para dizer qual comando o Claude recusou
     this.visto = { texto: false, midia: imagens.length > 0 || MIDIA_NO_TEXTO.test(String(texto || '')), cobrou: false };
+    const { content, mostrado } = this.conteudo(texto, imagens, exibir);
+    this.registrar({ tipo: 'user', message: { role: 'user', content: mostrado }, local: true });
+    if (this.motor === 'codex') return codex.mandar(this, texto, imagens);
+    return this.escreverMensagem(content, texto, doUsuario);
+  }
+  // Como a mensagem vai ao motor (content) e como o balão a mostra (mostrado).
+  conteudo(texto, imagens, exibir) {
     const content = imagens.length
       ? [...imagens.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.tipo, data: i.dados } })), ...(texto ? [{ type: 'text', text: texto }] : [])]
       : texto;
-    const mostrado = exibir && !imagens.length ? exibir : content;
-    this.registrar({ tipo: 'user', message: { role: 'user', content: mostrado }, local: true });
-    if (this.motor === 'codex') return codex.mandar(this, texto, imagens);
+    return { content, mostrado: exibir && !imagens.length ? exibir : content };
+  }
+  escreverMensagem(content, texto, doUsuario, uuid = randomUUID()) {
     // O que a pessoa rodou com "!" desde a última mensagem vai na frente do texto, na
     // marcação que o Claude Code usa no terminal. O balão (acima) mostra só o que ela escreveu.
     const levaShell = doUsuario && this.contextoShell.length && typeof texto === 'string' && texto.trim() && !texto.trim().startsWith('/');
     const prefixo = levaShell ? `${this.contextoShell.splice(0).map(shell.paraOModelo).join('\n')}\n\n` : '';
     const paraOMotor = !prefixo ? content : typeof content === 'string' ? prefixo + content
       : content.map((b) => (b.type === 'text' ? { ...b, text: prefixo + b.text } : b));
-    return this.escrever({ type: 'user', message: { role: 'user', content: paraOMotor } });
+    this.mandadas.add(uuid);
+    return this.escrever({ type: 'user', uuid, message: { role: 'user', content: paraOMotor } });
   }
 
   // --- "!" da caixa: comando do usuário ------------------------------------
@@ -1306,12 +1343,14 @@ class Conversa {
 
   // --- fila da caixa de texto ----------------------------------------------
   // Só o que o usuário digita na caixa passa por aqui (o resto do app continua
-  // usando mandar). Parado: vai na hora. Trabalhando: espera na fila.
+  // usando mandar). Parado: vai na hora. Trabalhando: o Claude já a recebe e a lê
+  // no próximo passo, sem parar o que faz (como no terminal), e ela fica à vista até
+  // ele ler; com lerNoMeio desligado, espera na fila do app até o turno acabar.
   // agora (Ctrl+Enter, "enviar já"): no Claude o app interrompe o turno e a
-  // mensagem vai assim que ele para, na frente da fila; nada é escrito no meio
-  // do turno, então "ocupado" continua exato. No Codex vai por turn/steer.
+  // mensagem vai assim que ele para, na frente da fila. No Codex, com o turno aberto,
+  // a mensagem sempre corrige o rumo (turn/steer), que é a forma dele de ler no meio.
   avisarFila() {
-    this.info.fila = this.fila.map((m) => ({ id: m.id, texto: String(m.exibir || m.texto || '').slice(0, 2000), imagens: m.imagens.length, ja: m.ja === true }));
+    this.info.fila = this.fila.map((m) => ({ id: m.id, texto: String(m.exibir || m.texto || '').slice(0, 2000), imagens: m.imagens.length, ja: m.ja === true, entregue: m.entregue === true }));
     this.info.filaParada = this.filaParada && this.fila.length > 0;
     this.avisarInfo();
   }
@@ -1327,9 +1366,50 @@ class Conversa {
     this.avisarFila();
     return m.id;
   }
+  // Dá para entregar agora, no meio do turno? Comando ("/x") não: ele só roda entre turnos. E
+  // ninguém passa na frente do que ainda espera na fila do app.
+  podeEntregar(texto) {
+    if (!this.info.ocupado || this.filaParada || config.ler().lerNoMeio === false || String(texto || '').trim().startsWith('/')) return false;
+    if (this.fila.some((m) => !m.entregue)) return false;
+    return !!this.proc && (this.motor !== 'codex' || codex.turnoAberto(this));
+  }
+  entregar(id) {
+    const m = this.fila.find((x) => x.id === id);
+    m.uuid = randomUUID(); m.entregue = true;
+    this.escreverMensagem(this.conteudo(m.texto, m.imagens, m.exibir).content, m.texto, true, m.uuid);
+    this.avisarFila();
+  }
+  // O Claude leu a mensagem: o balão dela entra na conversa neste ponto.
+  leuDaFila(uuid) {
+    const i = this.fila.findIndex((m) => m.uuid === uuid);
+    if (i < 0) return;
+    const [m] = this.fila.splice(i, 1);
+    this.info.ocupado = true;
+    this.bastidor = false; // a resposta agora também é para a pessoa
+    if (m.imagens.length || MIDIA_NO_TEXTO.test(String(m.texto || ''))) this.visto.midia = true;
+    this.avisarFila();
+    this.registrar({ tipo: 'user', message: { role: 'user', content: this.conteudo(m.texto, m.imagens, m.exibir).mostrado }, local: true });
+  }
+  // O processo que tinha as mensagens saiu sem ler: elas voltam a esperar no app, nada se perde.
+  devolverEntregues() {
+    if (!this.fila.some((m) => m.entregue)) return;
+    for (const m of this.fila) { m.entregue = false; m.uuid = null; }
+    this.avisarFila();
+  }
+  // Pede de volta uma mensagem entregue e ainda não lida. false = o Claude já leu (o balão vem no eco).
+  async recolher(m) {
+    const { uuid } = m;
+    const r = await this.controle('cancel_async_message', { message_uuid: uuid }, 5000).catch(() => null);
+    if (!r || r.cancelled !== true || m.uuid !== uuid || !this.fila.includes(m)) return false;
+    m.entregue = false; m.uuid = null;
+    this.mandadas.delete(uuid);
+    return true;
+  }
   // A fila anda uma mensagem por turno. Parada pelo usuário, só anda o que ele marcou "enviar já".
   andarFila() {
     if (this.info.ocupado || !this.fila.length) return false;
+    // Entregue no finzinho do turno: o Claude abre outro turno com ela sozinho.
+    if (this.fila.some((m) => m.entregue)) { this.info.ocupado = true; this.avisarInfo(); return false; }
     if (this.filaParada && !this.fila[0].ja) return false;
     const m = this.fila.shift();
     this.avisarFila();
@@ -1345,14 +1425,20 @@ class Conversa {
       this.andarFila();
       return { naFila: id };
     }
-    if (agora && this.motor === 'codex') { this.mandar(texto, imagens, exibir, { doUsuario: true }); return { enviada: true }; }
+    const meio = this.podeEntregar(texto);
+    if ((agora || meio) && this.motor === 'codex') { this.mandar(texto, imagens, exibir, { doUsuario: true }); return { enviada: true }; }
+    // Com outra já entregue, o "enviar já" também entrega: ao parar, o Claude segue com as duas.
+    const entrega = meio && (!agora || this.fila.length > 0);
     const id = this.porNaFila(texto, imagens, exibir, agora);
+    if (entrega) this.entregar(id);
     if (agora) this.interromperParaEnviar();
-    return { naFila: id };
+    return { naFila: id, ...(entrega ? { entregue: true } : {}) };
   }
   tirarDaFila(id) {
     const i = this.fila.findIndex((m) => m.id === id);
     if (i < 0) return false;
+    const m = this.fila[i];
+    if (m.entregue) return this.recolher(m).then((ok) => ok && this.tirarDaFila(id));
     this.fila.splice(i, 1);
     this.avisarFila();
     return true;
@@ -1814,6 +1900,7 @@ class Conversa {
     if (this.sessao) { this.anteriores = [...(this.anteriores || []), this.sessao].slice(-20); this.sessao = null; }
     if (this.proc) { this.proc.encerrando = true; this.proc.stdin.end(); this.proc.kill(); this.proc = null; }
     this.info.ocupado = false; this.info.contexto = null; this.info.fundo = 0;
+    this.devolverEntregues();
     this.pendentes.clear();
     this.volta = null;
     gravarLista();
@@ -1835,7 +1922,12 @@ class Conversa {
 
   // doUsuario (Parar, Esc): o que estava na fila não dispara sozinho depois da parada.
   interromper({ doUsuario = true } = {}) {
-    if (doUsuario && this.fila.length && !this.filaParada) { this.filaParada = true; this.avisarFila(); }
+    if (doUsuario && this.fila.length && !this.filaParada) {
+      this.filaParada = true;
+      // As entregues são pedidas de volta antes da parada: senão o Claude pararia e seguiria com elas.
+      for (const m of this.fila) if (m.entregue) this.recolher(m).then(() => this.avisarFila());
+      this.avisarFila();
+    }
     if (this.motor === 'codex') return codex.interromper(this);
     return this.escrever({ type: 'control_request', request_id: `int-${Date.now()}`, request: { subtype: 'interrupt' } });
   }

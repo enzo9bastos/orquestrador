@@ -1310,10 +1310,10 @@
       const d = document.createElement('div');
       d.className = `msg-fila${m.ja ? ' ja' : ''}`;
       d.dataset.fila = m.id;
-      const estado = m.ja ? 'vai assim que o motor parar' : i.filaParada ? 'na fila, parada (o motor foi interrompido)' : 'na fila';
+      const estado = m.ja ? 'vai assim que o motor parar' : i.filaParada ? 'na fila, parada (o motor foi interrompido)' : m.entregue ? 'será lida no próximo passo' : 'na fila';
       // Prints da mensagem: as miniaturas (quantas forem), não um símbolo com a contagem.
       d.innerHTML = `<div class="balao" data-sem-traducao>${esc(m.texto)}${m.imagens ? `<div class="fila-miniaturas" data-quantas="${Number(m.imagens) || 0}"></div>` : ''}</div>
-        <div class="fila-acoes"><span>${estado}</span>${m.ja ? '' : `<button type="button" data-fila-ja="${esc(m.id)}" title="Interrompe o que o motor faz e manda esta mensagem agora (na caixa: Ctrl+Enter)">Enviar já</button>`}<button type="button" data-fila-tirar="${esc(m.id)}" title="Tira da fila sem mandar">Tirar ✕</button></div>`;
+        <div class="fila-acoes"><span>${estado}</span>${m.ja ? '' : `<button type="button" data-fila-ja="${esc(m.id)}" title="Interrompe o que o motor faz e manda esta mensagem agora (na caixa: Ctrl+Enter)">Enviar já</button>`}<button type="button" data-fila-tirar="${esc(m.id)}" title="Tira a mensagem antes de o motor ler">Tirar ✕</button></div>`;
       caixa.append(d);
       if (m.imagens) miniaturasNaFila(d, m);
     }
@@ -1359,20 +1359,23 @@
   // Os balões da fila ficam sempre por último, depois do que o motor for escrevendo.
   const filaNoFim = () => { for (const x of caixa.querySelectorAll('.msg-fila')) caixa.append(x); };
   // Com o motor trabalhando a caixa avisa o que o Enter faz, e o botão de enviar vira "pôr na fila".
-  const LUGAR_OCUPADO = 'Trabalhando: Enter põe na fila · Ctrl+Enter corrige o rumo agora';
+  const LUGAR_FILA = 'Trabalhando: Enter põe na fila · Ctrl+Enter corrige o rumo agora';
+  const LUGAR_MEIO = 'Trabalhando: Enter manda e ele lê no próximo passo · Ctrl+Enter para e manda agora';
+  const ehLugarOcupado = (t) => t === LUGAR_FILA || t === LUGAR_MEIO;
   let lugarParado = null;
   function desenharCaixaOcupada(ocupado) {
-    if (ocupado) { if (entrada.placeholder !== LUGAR_OCUPADO) lugarParado = entrada.placeholder; entrada.placeholder = LUGAR_OCUPADO; }
-    else if (entrada.placeholder === LUGAR_OCUPADO && lugarParado != null) entrada.placeholder = lugarParado;
+    const meio = infoAtual.lerNoMeio !== false;
+    if (ocupado) { if (!ehLugarOcupado(entrada.placeholder)) lugarParado = entrada.placeholder; entrada.placeholder = meio ? LUGAR_MEIO : LUGAR_FILA; }
+    else if (ehLugarOcupado(entrada.placeholder) && lugarParado != null) entrada.placeholder = lugarParado;
     $('compositor').classList.toggle('ocupada', !!ocupado);
-    $('enviar').title = ocupado ? 'Pôr na fila (Enter) · Ctrl+Enter corrige o rumo agora' : 'Enviar (Enter)';
+    $('enviar').title = ocupado ? (meio ? 'Enviar (Enter): ele lê no próximo passo · Ctrl+Enter para e manda agora' : 'Pôr na fila (Enter) · Ctrl+Enter corrige o rumo agora') : 'Enviar (Enter)';
     // Dicas fixas sob a caixa: o que o Enter (e o Esc) fazem agora.
     const k = (t) => `<kbd data-sem-traducao>${t}</kbd>`;
     $('dica-esc').hidden = !ocupado;
     $('dica-enter').innerHTML = modoShell()
       ? `<span>${k('Enter')} <span>roda no seu computador, na pasta</span> <code data-sem-traducao>${esc(pastaCurta())}</code></span>`
       : ocupado
-        ? `<span>${k('Enter')} <span>põe na fila</span></span><span>${k('Ctrl')}+${k('Enter')} <span>corrige o rumo</span></span>`
+        ? `<span>${k('Enter')} <span>${meio ? 'lê no próximo passo' : 'põe na fila'}</span></span><span>${k('Ctrl')}+${k('Enter')} <span>${meio ? 'para e manda agora' : 'corrige o rumo'}</span></span>`
         : `<span>${k('Enter')} <span>envia</span></span><span>${k('Shift')}+${k('Enter')} <span>quebra linha</span></span>`;
   }
   // "!" no começo da caixa: o que for digitado é um comando para rodar no computador da
@@ -1473,7 +1476,7 @@
       <h4>Na conversa</h4>
       ${l('Enviar', teclas('Enter'))}${l('Quebrar linha', teclas('Shift+Enter'))}${l('Parar o motor', teclas('Esc'))}
       ${l('Voltar a conversa (parado, com a caixa vazia)', `${teclas('Esc')} ${teclas('Esc')}`)}
-      ${l('Com o motor trabalhando: pôr na fila', teclas('Enter'))}${l('Com o motor trabalhando: corrigir o rumo', teclas('Ctrl+Enter'))}
+      ${l(infoAtual.lerNoMeio !== false ? 'Com o motor trabalhando: ele lê no próximo passo' : 'Com o motor trabalhando: pôr na fila', teclas('Enter'))}${l('Com o motor trabalhando: parar e mandar agora', teclas('Ctrl+Enter'))}
       ${l('Trocar o modo de permissão', teclas('Ctrl+Shift+M'))}${cfg.shiftTabTrocaModo === false ? '' : l('Trocar o modo, com a caixa vazia', teclas('Shift+Tab'))}
       ${l('Trazer de volta o que você já escreveu (caixa vazia)', teclas('↑'))}
       ${l('Buscar no que você já escreveu', combo(window.orqColunas && window.orqColunas.atalhoEscritos ? window.orqColunas.atalhoEscritos() : (A ? A.PADRAO_ESCRITOS : '')))}

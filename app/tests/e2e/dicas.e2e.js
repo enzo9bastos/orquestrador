@@ -23,10 +23,10 @@ test('dicas sob a caixa e painel de atalhos', async (t) => {
     assert.strictEqual(await app.avaliar("document.getElementById('entrada').placeholder"), 'Escreva para o orquestrador…');
   });
 
-  await t.test('trabalhando: as dicas passam a dizer que o Enter põe na fila, o Ctrl+Enter corrige o rumo e o Esc para', async () => {
+  await t.test('trabalhando: as dicas passam a dizer que a mensagem é lida no próximo passo, o Ctrl+Enter para e manda agora e o Esc para', async () => {
     await info({ ocupado: true });
     const d = await dicas();
-    for (const pedaco of ['Enter põe na fila', 'Ctrl+Enter corrige o rumo', 'Esc para o motor']) assert.ok(d.includes(pedaco), `${pedaco} em "${d}"`);
+    for (const pedaco of ['Enter lê no próximo passo', 'Ctrl+Enter para e manda agora', 'Esc para o motor']) assert.ok(d.includes(pedaco), `${pedaco} em "${d}"`);
     assert.ok(!d.includes('Enter envia'));
     await info({ ocupado: false });
     assert.ok((await dicas()).includes('Enter envia'));
@@ -37,7 +37,7 @@ test('dicas sob a caixa e painel de atalhos', async (t) => {
     await app.esperar(`!${popup}.hidden`);
     assert.strictEqual(await app.avaliar("document.getElementById('popup-titulo').textContent"), 'Atalhos');
     const linhas = await app.avaliar("[...document.querySelectorAll('#popup-corpo .linha-atalho')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim())");
-    for (const esperado of ['Enviar Enter', 'Quebrar linha Shift+Enter', 'Parar o motor Esc', 'Com o motor trabalhando: pôr na fila Enter', 'Com o motor trabalhando: corrigir o rumo Ctrl+Enter',
+    for (const esperado of ['Enviar Enter', 'Quebrar linha Shift+Enter', 'Parar o motor Esc', 'Com o motor trabalhando: ele lê no próximo passo Enter', 'Com o motor trabalhando: parar e mandar agora Ctrl+Enter',
       'Trocar o modo de permissão Ctrl+Shift+M', 'Trocar o modo, com a caixa vazia Shift+Tab', 'Paleta de comandos Ctrl+K', 'Esta lista Ctrl+/', 'Recolher ou abrir os agentes Ctrl+Alt+,', 'Recolher ou abrir as demandas Ctrl+Alt+.']) {
       assert.ok(linhas.includes(esperado), `falta "${esperado}" em ${JSON.stringify(linhas)}`);
     }

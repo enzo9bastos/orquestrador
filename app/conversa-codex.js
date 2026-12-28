@@ -572,6 +572,7 @@ function pedidoDoServidor(c, rpc, d, ctx) {
 // o id do turno esperado); recusado (o turno acabou no meio do caminho), vira
 // um turno novo. Se nada aceitar, o texto volta para a caixa (devolver) e o
 // "trabalhando" só sai se não houver turno ativo.
+const turnoAberto = (c) => !!(c.proc && c.proc.rpc && c.proc.rpc.pronto && c.proc.rpc.turno);
 function mandar(c, texto, imagens) {
   const rpc = c.proc && c.proc.rpc;
   if (!rpc) return false;
@@ -621,6 +622,7 @@ function interromper(c) {
 }
 
 module.exports = {
+  turnoAberto,
   iniciar, mandar, responder, responderCru, interromper, comandosDoCodex, POLITICA, ARGS, ESFORCO, PROMPT_INIT,
   arquivoDeRegras,
   _t: { comandoLimpo, usoDeFerramenta, resultadoDeFerramenta, eventosDoHistorico, pedidoDaTela, respostaAoServidor, contextoDoUso, cotaDaConta, entradaDoTexto, skillDoCodex, arquivoDeRegras },

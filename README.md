@@ -74,10 +74,11 @@ protocol), so there is no terminal to babysit.
   question, export, Claude Code settings, permissions, memory, status and *End this conversation*. When the window
   is narrow the chips keep only their icons. Each reply shows its time next to Claude's name.
 - **While Claude works**, an activity strip above the box says what it is doing now, how many tasks run in the
-  background and how many of your messages wait, with **Stop** (<kbd>Esc</kbd>). <kbd>Enter</kbd> then **queues**
-  your message (a dashed bubble with *Send now* and *Remove*, showing the thumbnails of any screenshots it carries; the queue moves one message per turn) and
-  <kbd>Ctrl</kbd>+<kbd>Enter</kbd> **steers**: it interrupts and sends that message first. If you stop Claude
-  yourself, the queue waits for you instead of firing.
+  background and how many of your messages wait, with **Stop** (<kbd>Esc</kbd>). What you send
+  then is **read at the next step, without stopping the work**, as in the terminal: a dashed bubble (with *Send now*
+  and *Remove*, and the thumbnails of any screenshots) shows it until Claude reads it. <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
+  stops Claude and sends that message right away. If you stop Claude yourself, unread messages wait for you instead of
+  firing. Prefer them to wait until the work ends? Turn off *Read your messages while working* in Settings.
 - **Esc does one thing at a time**: it closes what is on top (a menu, a popup), and only then interrupts Claude.
   It never interrupts while you are in a terminal or in another field. The row under the box always says what the
   keys do, and *? Shortcuts* (<kbd>Ctrl</kbd>+<kbd>/</kbd>) lists them all.
@@ -411,7 +412,7 @@ orchestrator asks you to run. Turn it on in **Settings › Phone**, which also e
   key, and the computer keeps only a hash of it. *Disconnect* cuts a phone off right away.
 - **Read-only by default.** *Answer from the phone*, *Chat from the phone* (send messages and photos, stop
   Claude) and *Run commands from the phone* are separate switches. A message from the phone goes like one from
-  the app's box (queued while Claude works); commands run in that conversation's folder, like the `!` in the
+  the app's box (read at the next step while Claude works); commands run in that conversation's folder, like the `!` in the
   message box (no password prompts, 2-minute limit).
 - **Alerts with the screen off** through the free [ntfy](https://ntfy.sh) Android app: the computer itself
   speaks the part of the ntfy protocol the app uses to subscribe, so alerts also stay on your Wi-Fi.

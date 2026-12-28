@@ -79,10 +79,12 @@ que no hay ninguna terminal que vigilar.
   *End this conversation*. Con la ventana estrecha, los chips quedan solo con el icono. Cada respuesta muestra la
   hora junto al nombre de Claude.
 - **Mientras Claude trabaja**, una franja de actividad sobre la caja dice qué hace ahora, cuántas tareas corren en
-  segundo plano y cuántos mensajes tuyos esperan, con **Stop** (<kbd>Esc</kbd>). <kbd>Enter</kbd> pasa a **poner en
-  cola** (burbuja punteada con *Send now* y *Remove*, que muestra las miniaturas de las capturas que lleva; la cola avanza un mensaje por turno) y
-  <kbd>Ctrl</kbd>+<kbd>Enter</kbd> **corrige el rumbo**: interrumpe y envía ese mensaje primero. Si tú mismo detienes
-  a Claude, la cola te espera en vez de dispararse.
+  segundo plano y cuántos mensajes tuyos esperan, con **Stop** (<kbd>Esc</kbd>). Lo que
+  envías en ese momento se **lee en el siguiente paso, sin parar el trabajo**, como en la terminal: una burbuja
+  punteada (con *Send now*, *Remove* y las miniaturas de las capturas) lo muestra hasta que Claude lo lee.
+  <kbd>Ctrl</kbd>+<kbd>Enter</kbd> detiene a Claude y envía ese mensaje al momento. Si tú mismo detienes a Claude, lo
+  que no leyó te espera en vez de dispararse. ¿Prefieres que espere al final? Desactiva *Read your messages while
+  working* en la configuración.
 - **Esc hace una cosa a la vez**: cierra lo que está encima (un menú, un popup) y solo después interrumpe a
   Claude. Nunca interrumpe mientras estás en un terminal o en otro campo. La línea bajo la caja dice siempre qué
   hacen las teclas, y *? Shortcuts* (<kbd>Ctrl</kbd>+<kbd>/</kbd>) las lista todas.

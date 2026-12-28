@@ -1,4 +1,5 @@
 // Área: conversa (ordem das mensagens quando o Claude começa um turno sozinho)
+// (com "Ler suas mensagens no meio do trabalho" desligado; ligado, o caso é o do fila.e2e.js)
 // Visto pelo usuário em 17/11/2026: ele mandou uma mensagem enquanto o Claude escrevia a
 // passada automática (um turno que o próprio Claude começou, sem o app mandar nada) e o balão
 // dele apareceu no meio da resposta. Agora esse turno conta como "trabalhando": o Enter põe
@@ -15,7 +16,7 @@ const linhas = (arq) => { try { return fs.readFileSync(arq, 'utf8').trim().split
 test('mensagem mandada enquanto o Claude responde por conta própria', async (t) => {
   const log = path.join(pastaTemporaria('orq-claude-falso-'), 'log.jsonl');
   Object.assign(process.env, { CLAUDE_FALSO_LOG: log, CLAUDE_FALSO_TURNO_SOZINHO_MS: '2500' });
-  const app = await abrirApp({ config: { mostrarBichinho: false } });
+  const app = await abrirApp({ config: { mostrarBichinho: false, lerNoMeio: false } });
   t.after(() => { delete process.env.CLAUDE_FALSO_LOG; delete process.env.CLAUDE_FALSO_TURNO_SOZINHO_MS; return app.fechar(); });
   await app.esperar('!!window.__orqTeste');
   const digitar = (txt) => app.avaliar(`(() => { const e = document.getElementById('entrada'); e.focus(); e.value = ${JSON.stringify(txt)}; e.dispatchEvent(new Event('input')); })()`);

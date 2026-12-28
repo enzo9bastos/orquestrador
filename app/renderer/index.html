@@ -858,6 +858,10 @@
               <textarea class="campo-config mono largo" data-cfg="ambiente" rows="3"></textarea>
             </div>
             <div class="config-linha">
+              <div><strong>Ler suas mensagens no meio do trabalho</strong><span>Ligado: o que você escreve com o Claude ou o Codex trabalhando é lido no próximo passo, sem parar o que ele faz. Desligado: a mensagem espera na fila até ele terminar.</span></div>
+              <label class="chave"><input type="checkbox" data-cfg="lerNoMeio"><span></span></label>
+            </div>
+            <div class="config-linha">
               <div><strong>Rodar comandos com "!" na caixa de mensagem</strong><span>Desligado: um texto começando com "!" é uma mensagem comum para o Claude. Ligado: "!comando" roda no seu computador, na pasta da conversa, como no terminal do Claude Code, e o resultado aparece como "Você rodou". Só vale o "!" que você mesmo digitar.</span></div>
               <label class="chave"><input type="checkbox" data-cfg="comandoNaCaixa"><span></span></label>
             </div>
@@ -908,7 +912,7 @@
 
         <h3>Responder e rodar comandos</h3>
         <p>Sem as chaves, o celular só lê. Cada uma libera uma coisa: "Responder pelo celular" (perguntas, permissões e recados), "Conversar pelo celular" (mandar mensagem e foto, e parar o Claude) e "Rodar comandos pelo celular" (o "!" e os comandos que o orquestrador pede). Ligue só as que precisar.</p>
-        <p>A mensagem do celular vai como a da caixa do app: se o Claude estiver trabalhando, entra na fila e vai quando ele terminar. A foto é reduzida no celular antes de ir.</p>
+        <p>A mensagem do celular vai como a da caixa do app: se o Claude estiver trabalhando, ele lê no próximo passo, sem parar o que faz. A foto é reduzida no celular antes de ir.</p>
         <p>Os comandos rodam na pasta da conversa aberta, como o "!" da caixa de mensagem: sem pedir senha, sem programa interativo e por até 2 minutos. A saída aparece no chat e o Claude a vê na sua próxima mensagem. Comando com sudo ou que pede login, rode no computador.</p>
 
         <h3>Segurança</h3>

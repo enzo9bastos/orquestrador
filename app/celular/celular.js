@@ -411,7 +411,7 @@
     if (r.erro) { dica(r.erro); return; }
     caixaTexto.value = ''; crescer();
     chat.anexos = []; desenharAnexos();
-    dica(r.naFila ? 'Na fila: o Claude está trabalhando, e a mensagem vai quando ele terminar.' : '');
+    dica(r.entregue ? 'O Claude lê no próximo passo, sem parar o que está fazendo.' : r.naFila ? 'Na fila: o Claude está trabalhando, e a mensagem vai quando ele terminar.' : '');
     rolarParaFim(true);
   });
   $('chat-voltar').addEventListener('click', fecharConversa);

@@ -30,6 +30,7 @@ function novoLog() {
 novoLog();
 test.beforeEach(() => novoLog());
 const conversa = require('../../conversa');
+const config = require('../../config');
 
 const ler = (arq) => (fs.existsSync(arq) ? fs.readFileSync(arq, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 const recebidos = () => ler(LOG);
@@ -329,6 +330,7 @@ test('modelo: opusplan vai como apelido (ao vivo e na subida); Fable é o 5.2; o
 // Pedido do usuário em 17/11/2026: a mensagem na fila mostra as miniaturas das prints. O estado
 // que vai à tela a cada atualização leva só a contagem; as imagens saem por um pedido à parte.
 test('fila: as imagens de uma mensagem que espera saem por um pedido à parte (o estado leva só a contagem)', async (t) => {
+  semLerNoMeio(t);
   const c = new conversa._Conversa({ id: 'fm1', titulo: 'Conversa com prints' });
   t.after(() => c.parar());
   c.mandar('trabalha até parar');
@@ -348,6 +350,7 @@ test('fila: as imagens de uma mensagem que espera saem por um pedido à parte (o
 // passada automática (turno que o próprio Claude começou) e o balão dele apareceu no meio da
 // resposta. O app não sabia que o Claude estava ocupado, porque não tinha mandado nada.
 test('turno que o Claude começa sozinho conta como "trabalhando": a mensagem da caixa espera ele acabar', async (t) => {
+  semLerNoMeio(t);
   const c = new conversa._Conversa({ id: 'ts1', titulo: 'Conversa com lembrete' });
   t.after(() => c.parar());
   c.mandar('depois começa um turno sozinho');
@@ -398,7 +401,10 @@ test('mensagem sintética do Claude (comando que só existe no terminal) não de
 const mensagens = () => recebidos().filter((x) => x.type === 'user').map((x) => (typeof x.message.content === 'string' ? x.message.content : (x.message.content.find((b) => b.type === 'text') || {}).text));
 const interrupcoes = () => recebidos().filter((x) => x.type === 'control_request' && x.request.subtype === 'interrupt').length;
 const naFila = (c) => c.info.fila.map((x) => x.texto);
+// O jeito de antes (esperar o turno acabar) continua nas Configurações.
+const semLerNoMeio = (t) => { config.gravar({ lerNoMeio: false }); t.after(() => config.gravar({ lerNoMeio: true })); };
 test('fila: ocupado, a mensagem da caixa espera no app e vai sozinha quando o turno acaba; tirar não manda nada', async (t) => {
+  semLerNoMeio(t);
   const c = new conversa._Conversa({ id: 'fl1', titulo: 'Conversa fila' });
   t.after(() => c.parar());
   // Parado: a mensagem da caixa vai na hora, sem passar pela fila.
@@ -423,6 +429,7 @@ test('fila: ocupado, a mensagem da caixa espera no app e vai sozinha quando o tu
 });
 
 test('fila: "enviar já" interrompe o turno e a mensagem vai na frente; a parada do usuário segura a fila', async (t) => {
+  semLerNoMeio(t);
   const c = new conversa._Conversa({ id: 'fl2', titulo: 'Conversa fila 2' });
   t.after(() => c.parar());
   c.daCaixa('trabalha até parar');
@@ -464,6 +471,7 @@ test('fila: "enviar já" interrompe o turno e a mensagem vai na frente; a parada
 });
 
 test('fila (Codex): ocupado, a mensagem da caixa espera no app; "enviar já" corrige o rumo por turn/steer', async (t) => {
+  semLerNoMeio(t);
   const c = new conversa._Conversa({ id: 'fl3', titulo: 'Conversa fila Codex', motor: 'codex' });
   t.after(() => c.parar());
   c.daCaixa('oi codex');
@@ -476,6 +484,94 @@ test('fila (Codex): ocupado, a mensagem da caixa espera no app; "enviar já" cor
   assert.deepStrictEqual(c.daCaixa('corrige agora', [], null, { agora: true }), { enviada: true });
   await ate(() => xrecebidos().some((x) => x.method === 'turn/steer'));
   assert.deepStrictEqual(naFila(c), ['fica na fila']);
+});
+
+// Pedido de 2026-12-28: a mensagem mandada no meio do trabalho é lida no próximo passo, sem
+// parar o motor (como no terminal). Conferido com o Claude 2.1.358: ele a lê depois da
+// ferramenta em andamento e devolve o eco com o uuid dela na hora em que lê.
+const ordem = (c) => c.eventos.filter((e) => e.tipo === 'user').map((e) => (typeof e.message.content === 'string' ? e.message.content : e.message.content[0].text || e.message.content[0].content));
+const pedidosDe = (s) => recebidos().filter((x) => x.type === 'control_request' && x.request.subtype === s);
+test('no meio do trabalho: a mensagem vai na hora, é lida no passo seguinte e o turno segue sem interrupção', async (t) => {
+  const c = new conversa._Conversa({ id: 'lm1', titulo: 'Conversa meio' });
+  t.after(() => c.parar());
+  c.daCaixa('trabalha em 3 passos');
+  await ate(() => c.info.ocupado && mensagens().length === 1);
+  const r = c.daCaixa('muda isto');
+  const r2 = c.daCaixa('e isto', [{ tipo: 'image/png', dados: 'AAAA' }]);
+  assert.ok(r.entregue && r2.entregue);
+  assert.deepStrictEqual(c.info.fila.map((x) => x.entregue), [true, true], 'à vista até ser lida');
+  assert.ok(!ordem(c).includes('muda isto'), 'o balão só entra na conversa quando ela é lida');
+  await ate(() => !c.info.fila.length);
+  assert.strictEqual(c.info.ocupado, true, 'continua trabalhando');
+  await ate(() => !c.info.ocupado);
+  const o = ordem(c);
+  assert.strictEqual(o.filter((x) => x === 'muda isto').length, 1, 'um balão só');
+  assert.ok(o.indexOf('muda isto') < o.indexOf('passo 2 pronto'), JSON.stringify(o));
+  assert.strictEqual(o.filter((x) => x === 'trabalha em 3 passos').length, 1, 'o eco da primeira não repete o balão');
+  assert.strictEqual(turnos(c), 1);
+  assert.strictEqual(interrupcoes(), 0);
+});
+
+test('no meio do trabalho: entregue e não lida até o fim do turno, o Claude abre outro com ela e a conversa segue "trabalhando"', async (t) => {
+  const c = new conversa._Conversa({ id: 'lm2', titulo: 'Conversa meio 2' });
+  t.after(() => c.parar());
+  c.daCaixa('trabalha até parar');
+  await ate(() => c.info.ocupado && mensagens().length === 1);
+  assert.ok(c.daCaixa('chegou no fim').entregue);
+  const ocupados = [];
+  const registrar = c.registrar.bind(c);
+  c.registrar = (ev) => { registrar(ev); if (ev.tipo === 'resultado') setImmediate(() => ocupados.push(c.info.ocupado || !c.info.fila.length)); };
+  c.interromper({ doUsuario: false });
+  await ate(() => turnos(c) === 2 && !c.info.ocupado);
+  assert.strictEqual(ocupados[0], true);
+  assert.deepStrictEqual(ordem(c), ['trabalha até parar', 'chegou no fim']);
+  assert.strictEqual(mensagens().length, 2, 'não é mandada de novo');
+});
+
+test('no meio do trabalho: "Tirar" pede de volta; Esc para tudo e a mensagem espera, sem disparar sozinha', async (t) => {
+  const c = new conversa._Conversa({ id: 'lm3', titulo: 'Conversa meio 3' });
+  t.after(() => c.parar());
+  c.daCaixa('trabalha até parar');
+  await ate(() => c.info.ocupado && mensagens().length === 1);
+  const a = c.daCaixa('desisti');
+  c.daCaixa('espera eu voltar');
+  assert.strictEqual(await c.tirarDaFila(a.naFila), true);
+  assert.deepStrictEqual(naFila(c), ['espera eu voltar']);
+  c.interromper();
+  await ate(() => !c.info.ocupado);
+  await espera(300);
+  assert.strictEqual(pedidosDe('cancel_async_message').length, 2);
+  assert.strictEqual(c.info.ocupado, false);
+  assert.strictEqual(c.info.filaParada, true);
+  assert.deepStrictEqual(c.info.fila.map((x) => [x.texto, x.entregue]), [['espera eu voltar', false]]);
+  assert.deepStrictEqual(ordem(c), ['trabalha até parar']);
+  c.enviarJaDaFila(c.info.fila[0].id);
+  await ate(() => turnos(c) === 2 && !c.info.ocupado);
+  assert.deepStrictEqual(ordem(c), ['trabalha até parar', 'espera eu voltar']);
+});
+
+test('no meio do trabalho: comando "/" espera o turno acabar, e ninguém passa na frente dele; processo que sai devolve o que não leu', async (t) => {
+  const c = new conversa._Conversa({ id: 'lm4', titulo: 'Conversa meio 4' });
+  t.after(() => c.parar());
+  c.daCaixa('trabalha até parar');
+  await ate(() => c.info.ocupado && mensagens().length === 1);
+  assert.ok(c.daCaixa('esta vai').entregue);
+  assert.ok(!c.daCaixa('/rename outro').entregue);
+  assert.ok(!c.daCaixa('depois do comando').entregue);
+  assert.deepStrictEqual(c.info.fila.map((x) => x.entregue), [true, false, false]);
+  c.proc.kill('SIGKILL');
+  await ate(() => !c.proc);
+  assert.deepStrictEqual(c.info.fila.map((x) => [x.texto, x.entregue]), [['esta vai', false], ['/rename outro', false], ['depois do comando', false]]);
+});
+
+test('no meio do trabalho (Codex): com o turno aberto, a mensagem corrige o rumo por turn/steer sem esperar', async (t) => {
+  const c = new conversa._Conversa({ id: 'lm5', titulo: 'Conversa meio Codex', motor: 'codex' });
+  t.after(() => c.parar());
+  c.daCaixa('oi codex');
+  await ate(() => c.info.ocupado && c.pendentes.size === 1);
+  assert.deepStrictEqual(c.daCaixa('muda isto'), { enviada: true });
+  await ate(() => xrecebidos().some((x) => x.method === 'turn/steer'));
+  assert.deepStrictEqual(naFila(c), []);
 });
 
 // D16.3: o /exit fecha só a conversa. O processo sai, a sessão vai para as

@@ -23,6 +23,8 @@
 //                              campo local_command_outcome { kind: 'unavailable_headless' }
 //   "trabalha até parar"       começa a responder ("começando…") e fica no turno até
 //                              receber o interrupt; aí termina o turno
+//   "trabalha em N passos"     N ferramentas, uma a cada 300 ms; entre uma e outra lê o que
+//                              chegou no meio (como o CLI 2.1.358), e termina o turno
 //   "manda N deltas"           N text_delta ("d0 ", "d1 "…) espalhados em ~1 s, depois a
 //                              mensagem inteira e o fim de turno (0.C5: junção dos envios)
 //   "pede controle <subtipo>"  control_request desse subtipo ao app (qualquer um); espera
@@ -151,6 +153,7 @@ if (INIT_NA_SUBIDA) init();
 // até parar") fica na fila dele e roda quando o turno acaba (o interrupt
 // encerra o turno e responde { still_queued }, como no 2.1.326).
 const naFilaDoFalso = [];
+const eco = (d) => { if (args.includes('--replay-user-messages') && d.uuid) sai({ type: 'user', uuid: d.uuid, message: d.message, isReplay: true, session_id: SESSAO }); };
 const ladoEsperando = new Set(); // perguntas de lado que só terminam se o app desistir
 const leitor = readline.createInterface({ input: process.stdin });
 const soltarFila = () => { for (const m of naFilaDoFalso.splice(0)) leitor.emit('line', JSON.stringify({ ...m, jaAnotada: true })); };
@@ -159,6 +162,8 @@ leitor.on('line', (l) => {
   try { d = JSON.parse(l); } catch { return; }
   if (d.jaAnotada) delete d.jaAnotada; else log(d);
   if (d.type === 'user' && trabalhando) { naFilaDoFalso.push(d); return; }
+  // Com --replay-user-messages o CLI devolve cada mensagem na hora em que a lê.
+  if (d.type === 'user') eco(d);
   if (d.type === 'control_response') {
     const id = d.response && d.response.request_id;
     const f = esperando.get(id);
@@ -240,8 +245,13 @@ leitor.on('line', (l) => {
       if (process.env.CLAUDE_FALSO_RECUSA_ESFORCO) return sai({ type: 'control_response', response: { subtype: 'error', request_id: d.request_id, error: process.env.CLAUDE_FALSO_RECUSA_ESFORCO } });
       return responde(d);
     }
+    if (r.subtype === 'cancel_async_message') {
+      const i = naFilaDoFalso.findIndex((x) => x.uuid === r.message_uuid);
+      if (i >= 0) naFilaDoFalso.splice(i, 1);
+      return responde(d, { cancelled: i >= 0, message_uuid: r.message_uuid });
+    }
     if (r.subtype === 'interrupt') {
-      responde(d, { still_queued: [] });
+      responde(d, { still_queued: naFilaDoFalso.map((x) => x.uuid).filter(Boolean) });
       if (trabalhando) { trabalhando = false; fim('interrompido'); soltarFila(); }
       return undefined;
     }
@@ -447,6 +457,23 @@ leitor.on('line', (l) => {
   if (t === 'pede permissão e termina') {
     sai({ type: 'control_request', request_id: 'p-2', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' } } });
     setTimeout(() => { texto('terminou sem a resposta'); fim(); }, 100);
+    return;
+  }
+  m = /^trabalha em (\d+) passos$/.exec(t);
+  if (m) {
+    let i = 0;
+    trabalhando = true;
+    const passo = () => {
+      if (!trabalhando) return; // interrompido
+      if (i) {
+        sai({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: `passo-${i}`, content: `passo ${i} pronto` }] } });
+        for (const x of naFilaDoFalso.splice(0)) eco(x);
+      }
+      if (i++ >= Number(m[1])) { trabalhando = false; texto('passos prontos'); fim(); soltarFila(); return; }
+      sai({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: `passo-${i}`, name: 'Bash', input: { command: `passo ${i}` } }] } });
+      setTimeout(passo, 300);
+    };
+    passo();
     return;
   }
   m = /^manda (\d+) deltas$/.exec(t);
