@@ -293,7 +293,7 @@ function entregar(conversa, obterFrentes = () => [], { tmux = tmuxPadrao, tela =
       if (r.anexo && r.anexo.estado === 'baixando') continue; // espera o anexo chegar (ou falhar) para o recado dizer o que houve
       // Texto de fora só entra com a conversa no modo Perguntar. Sem confirmação, espera.
       // O de contato de confiança entra no modo em que ela estiver: a pessoa escolheu.
-      if (r.canal && r.de.tipo === 'externo' && !r.confiavel) {
+      if (r.canal && r.de.tipo === 'externo' && !r.confiavel && !r.direto) {
         const ok = !!conversa.protegerDeFora && conversa.protegerDeFora(o.id);
         if (ok !== true) {
           const motivo = ok === 'motor' ? 'nesta IA o app não garante o modo Perguntar: leia aqui; o recado não vai ao orquestrador' : 'esperando a conversa entrar no modo Perguntar';
@@ -330,7 +330,14 @@ function liberar(id) {
   if (r.estado !== 'segurado') throw new Error('este recado não está segurado');
   mudar(id, { estado: 'novo', motivo: null, liberadoEm: Date.now() });
 }
-const deForaLiberado = () => ler(5000).some((x) => x.canal && x.de && x.de.tipo === 'externo' && x.liberadoEm);
+// Desligou o "Segurar recados de fora": os que esperavam entram também. Só os que chegaram
+// pelo canal; o segurado pelo freio entre agentes continua esperando.
+function soltarSegurados() {
+  const l = ler(5000).filter((x) => x.canal && x.de && x.de.tipo === 'externo' && (x.estado === 'segurado' || x.estado === 'novo'));
+  for (const r of l) mudar(r.id, { estado: 'novo', motivo: null, direto: true });
+  return l.length;
+}
+const deForaLiberado = () => require('./config').ler().canalSegurar !== false && ler(5000).some((x) => x.canal && x.de && x.de.tipo === 'externo' && x.liberadoEm);
 
 // Põe (ou atualiza) .orq/bin/orq-recado no projeto. Arquivo com o mesmo nome
 // que não foi o app que pôs fica como está.
@@ -665,7 +672,8 @@ function adiarExterno(id, motivo) { mudar(id, { motivo }); }
 // não entra duas vezes.
 const semControle = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim().slice(0, n);
 // confiavel: a pessoa marcou este contato como de confiança (canal.deConfianca).
-function recebidoExterno(msg, nome, { confiavel = false } = {}) {
+// direto: a pessoa desligou "Segurar recados de fora" (canalSegurar).
+function recebidoExterno(msg, nome, { confiavel = false, direto = false } = {}) {
   const ja = ler(3000).some((x) => x.canal && x.canalId === msg.id);
   if (ja) return null;
   const att = msg.attachment && typeof msg.attachment === 'object' ? msg.attachment : null;
@@ -674,8 +682,8 @@ function recebidoExterno(msg, nome, { confiavel = false } = {}) {
     // verificado: false — o nome vem de uma etiqueta autodeclarada (canal.remetente).
     de: { tipo: 'externo', nome: nome || 'remetente não identificado', verificado: false }, para: { tipo: 'orquestrador' },
     tipo: 'externo', texto: String(msg.message || '').slice(0, 8000), titulo: msg.title ? String(msg.title).slice(0, 200) : null,
-    // Não entra sozinho na conversa: espera o usuário liberar na aba Recados, menos o de contato de confiança.
-    ...(confiavel ? { estado: 'novo', motivo: null, confiavel: true } : { estado: 'segurado', motivo: 'chegou de fora: só vai ao orquestrador depois que você liberar' }),
+    // Não entra sozinho na conversa: espera o usuário liberar na aba Recados, menos o de contato de confiança (e todos, com o segurar desligado).
+    ...(confiavel || direto ? { estado: 'novo', motivo: null, ...(confiavel ? { confiavel: true } : { direto: true }) } : { estado: 'segurado', motivo: 'chegou de fora: só vai ao orquestrador depois que você liberar' }),
     // O anexo fica "baixando" até o app trazer o arquivo (ou desistir): o recado só
     // vai ao orquestrador depois, dizendo o que houve. url: só para baixar, nunca
     // carregada na tela.
@@ -828,4 +836,4 @@ function lembrar(dir, { titulo, texto, tipo = 'decisao', autor = 'orquestrador' 
   throw new Error('não achei um nome livre para a nota');
 }
 
-module.exports = { voltarAtrasExterno, PRAZO_VOLTAR_ATRAS, aprovacaoRecente, conferindoExternos, conferirAutorizacao, ler, lerVezes, recolher, entregar, embrulho, liberar, instalar, escreverQuadros, pedir, decidirPedido, decidir, pedirExterno, decidirExterno, externosNaFila, anexoEnviado, anexosParaBaixar, anexoBaixado, anexoFalhou, comAnexoPorId, concluirExterno, adiarExterno, recebidoExterno, pedidosNaFila, pedidosRodando, marcarRodando, largarRodando, concluirPedido, gruposDeMemoria, sincronizarMemoria, instalarNosAgentes, acharFrente, mandarAoAgente, memoria, lembrar, arquivoLog, arquivoVezes, LIMITE, MARCA };
+module.exports = { soltarSegurados, voltarAtrasExterno, PRAZO_VOLTAR_ATRAS, aprovacaoRecente, conferindoExternos, conferirAutorizacao, ler, lerVezes, recolher, entregar, embrulho, liberar, instalar, escreverQuadros, pedir, decidirPedido, decidir, pedirExterno, decidirExterno, externosNaFila, anexoEnviado, anexosParaBaixar, anexoBaixado, anexoFalhou, comAnexoPorId, concluirExterno, adiarExterno, recebidoExterno, pedidosNaFila, pedidosRodando, marcarRodando, largarRodando, concluirPedido, gruposDeMemoria, sincronizarMemoria, instalarNosAgentes, acharFrente, mandarAoAgente, memoria, lembrar, arquivoLog, arquivoVezes, LIMITE, MARCA };

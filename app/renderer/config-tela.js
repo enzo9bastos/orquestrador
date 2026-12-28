@@ -59,7 +59,7 @@
       <code>${esc(p.caminho)}</code><button type="button" class="botao-icone" data-tirar-pasta="${i}" title="Tirar do app (nada é apagado)">✕</button></li>`).join('')
       || '<li class="vazio-regra">Nenhuma pasta.</li>';
     const confiaveis = config.canalConfiaveis || [];
-    $('config-confiaveis-linha').hidden = !(config.canalContatos || []).length;
+    $('config-confiaveis-linha').hidden = config.canalSegurar === false || !(config.canalContatos || []).length;
     $('config-confiaveis').innerHTML = (config.canalContatos || []).map((c) => `<li><label><input type="checkbox" data-confiavel="${esc(c.caixa)}"${confiaveis.includes(c.caixa) ? ' checked' : ''}> <span data-sem-traducao>${esc(c.nome)}</span></label></li>`).join('');
     $('config-arquivo').textContent = config.arquivo ? `Arquivo: ${config.arquivo}` : '';
   }

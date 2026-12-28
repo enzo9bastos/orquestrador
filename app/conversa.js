@@ -177,6 +177,7 @@ const detalheDoErro = (m) => (Array.isArray(m && m.content) ? m.content : []).fi
 const TEXTO_LOGIN = 'O login do Claude expirou. Entre de novo para continuar.';
 
 const MODOS_DO_CHIP = ['default', 'acceptEdits', 'auto', 'plan'];
+const segurandoDeFora = () => config.ler().canalSegurar !== false;
 // Com texto de fora (canal) na conversa, só estes: cada ação pede o seu sim.
 const MODOS_DE_FORA = ['default', 'plan', 'dontAsk'];
 // Bypass ("sem perguntas"): fora da lista de propósito. Só entra por
@@ -1868,7 +1869,8 @@ class Conversa {
   }
 
   // Com texto de fora na conversa, só os modos que perguntam; a pessoa pode soltar (definirModo).
-  presa() { return this.deFora && !this.solta; }
+  // Com "Segurar recados de fora" desligado, a trava não vale (a marca fica, para se religar).
+  presa() { return this.deFora && !this.solta && segurandoDeFora(); }
   avisarPresa() { if (this.info && this.info.presa !== this.presa()) { this.info.presa = this.presa(); this.avisarInfo(); } }
 
   pedirPerguntar() {
@@ -1880,8 +1882,8 @@ class Conversa {
     this.deFora = true;
     this.solta = false;
     this.soltando = null;
-    if (this.info) this.info.presa = true;
-    if (MODOS_DE_FORA.includes(this.modo)) return;
+    if (this.info) this.info.presa = this.presa();
+    if (!segurandoDeFora() || MODOS_DE_FORA.includes(this.modo)) return;
     this.modo = 'default';
     if (this.info) this.info.modo = this.modo;
   }
@@ -2324,6 +2326,7 @@ module.exports = {
   configurar: (id, o) => pegar(id).configurar(o || {}),
   definirModo: (id, modo, opc) => pegar(id).definirModo(modo, opc),
   protegerDeFora: (id) => pegar(id).protegerDeFora(),
+  acertarPresas: () => { for (const c of conversas.values()) c.avisarPresa(); },
   MODOS_DO_CHIP,
   // porque 'login': o "Tentar de novo" do cartão do login recusado. O aviso entra depois do
   // redesenho (a conversa volta do que o Claude guardou), para não sumir com ele.

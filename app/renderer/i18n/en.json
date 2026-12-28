@@ -1214,6 +1214,8 @@
     "Meu nome no canal": "My name on the channel",
     "Como os outros veem quem mandou.": "How others see who sent it.",
     "Contatos": "Contacts",
+    "Segurar recados de fora": "Hold messages from outside",
+    "Ligado: o recado espera você liberar, e a conversa passa ao modo Perguntar. Desligado: todo recado entra direto, de quem quer que escreva na sua caixa, inclusive os que estão segurados agora.": "On: the message waits for your release, and the conversation switches to Ask mode. Off: every message goes straight in, from anyone who writes to your inbox, including the ones held now.",
     "Contatos de confiança": "Trusted contacts",
     "O recado deles entra direto na conversa, sem você liberar e sem sair do Auto. O app não prova quem mandou: alguém que escreva na sua caixa usando o nome deles também entra.": "Their messages go straight into the conversation, without your release and without leaving Auto. The app can't prove who sent them: someone who writes to your inbox using their name gets in too.",
     "contato de confiança": "trusted contact",

@@ -66,6 +66,21 @@ test('solta sobrevive ao reinício do app; reaberta de outro jeito, a conversa v
   assert.strictEqual(new conversa._Conversa(o).info.modo, 'default');
 });
 
+test('"Segurar recados de fora" desligado solta a conversa; religado, prende de novo', async () => {
+  const config = require('../../config');
+  const o = { id: 's2', titulo: 'x', orquestrador: true, sessao: 'sessao-desligada', deFora: true };
+  config.gravar({ canalSegurar: false });
+  const c = new conversa._Conversa(o);
+  assert.deepStrictEqual([c.info.modo, c.info.presa, c.deFora], ['auto', false, true]);
+  c.controle = () => Promise.resolve();
+  await c.definirModo('acceptEdits');
+  await c.definirModo('default');
+  config.gravar({ canalSegurar: true });
+  c.avisarPresa();
+  assert.strictEqual(c.info.presa, true);
+  await assert.rejects(c.definirModo('auto'), /modo Perguntar/);
+});
+
 test('no Codex não há como garantir', () => {
   const c = new conversa._Conversa({ id: 'o2', titulo: 'x', orquestrador: true, motor: 'codex' });
   assert.strictEqual(c.protegerDeFora(), 'motor');

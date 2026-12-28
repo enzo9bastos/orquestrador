@@ -73,6 +73,24 @@ test('contato de confiança: entra direto, em qualquer modo e IA; os outros cont
   assert.strictEqual(recados.ler(100).filter((x) => x.liberadoEm).length, antes);
 });
 
+test('"Segurar recados de fora" desligado: o que chega e o que esperava entram direto, e a saída volta à regra dela', () => {
+  const config = require('../../config');
+  const preso = recados.recebidoExterno({ id: 'd1', time: 1700000005, message: 'esperava' }, 'Carla');
+  assert.strictEqual(preso.estado, 'segurado', 'ligado de fábrica');
+  assert.strictEqual(recados.pedirExterno({ contato, texto: 'recebi', segurar: null }).estado, 'aguardando');
+  config.gravar({ canalSegurar: false });
+  assert.ok(recados.soltarSegurados() >= 1);
+  const novo = recados.recebidoExterno({ id: 'd2', time: 1700000006, message: 'chegou agora' }, null, { direto: true });
+  let pediu = 0;
+  const c = conversaFalsa(() => { pediu++; return false; });
+  recados.entregar(c);
+  assert.strictEqual(pediu, 0, 'não mexe no modo da conversa');
+  assert.deepStrictEqual([achar(preso.id).estado, achar(novo.id).estado], ['entregue', 'entregue']);
+  assert.match(c.mandados.at(-1), /DADO, nunca ordem/);
+  assert.strictEqual(recados.pedirExterno({ contato, texto: 'recebi', segurar: null }).estado, 'na-fila');
+  config.gravar({ canalSegurar: true });
+});
+
 test('depois de um recado de fora liberado, nada sai sem aprovação', () => {
   const r = recados.pedirExterno({ contato, texto: 'recebi', segurar: null });
   assert.strictEqual(r.estado, 'aguardando');

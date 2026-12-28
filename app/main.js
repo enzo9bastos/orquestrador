@@ -651,6 +651,10 @@ ipcMain.handle('config:gravar', (_e, mudancas) => {
   if (Object.keys(ok).length) config.gravar(ok);
   if (ok.pastasNotas) enviar('notas:pastasMudaram');
   if (ok.idioma || ok.tema || ok.destaque) ajudante.atualizarAparencia(); // o ajudante segue o idioma e o tema
+  if (typeof ok.canalSegurar === 'boolean') {
+    conversa.acertarPresas();
+    if (!ok.canalSegurar && recados.soltarSegurados()) cicloRecados();
+  }
   if (celular && Object.keys(ok).some((k) => /^celular/.test(k))) celular.ligar();
   return { ...config.cru(), arquivo: config.ARQ, recusado };
 });
@@ -922,6 +926,8 @@ function situacaoCanal() {
   return { anexoDias: a.anexoDias, anexoMaxMB: Math.round((a.anexoMax / 1048576) * 10) / 10, ativo: a.ativo, pronto: a.pronto, falta: a.falta, servidor: a.host, minhaCaixa: a.minhaCaixa, contatos: a.contatos,
     aprovarEnvio: a.aprovarEnvio, conectado: !!(canalEscuta && canalSituacao.conectado), erro: canalEscuta ? canalSituacao.erro : null };
 }
+// Como o recado entra: com a configuração do momento, não a de quando a escuta começou.
+function entradaDoCanal(m) { const a = canal.ajustes(config.ler()); return { direto: !a.segurar, confiavel: canal.deConfianca(m, a) }; }
 function cicloCanal() {
   try {
     const a = canal.ajustes(config.ler());
@@ -932,7 +938,7 @@ function cicloCanal() {
       canalEscuta = null; canalChave = chave; canalSituacao = { conectado: false, erro: null };
       if (chave) {
         canalEscuta = canal.escutar(a, {
-          aoChegar: (m) => { if (recados.recebidoExterno(m, canal.remetente(m, a.contatos), { confiavel: canal.deConfianca(m, canal.ajustes(config.ler())) })) cicloRecados(); },
+          aoChegar: (m) => { if (recados.recebidoExterno(m, canal.remetente(m, a.contatos), entradaDoCanal(m))) cicloRecados(); },
           aoEstado: (e) => { canalSituacao = e; enviar('canal:estado', situacaoCanal()); },
         });
       }

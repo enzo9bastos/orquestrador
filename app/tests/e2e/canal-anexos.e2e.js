@@ -276,6 +276,18 @@ test('contato de confiança: marcado nas Configurações, o recado entra direto 
   assert.match(await app.avaliar("document.getElementById('recados-segurados-linha').textContent"), /outro assunto/);
   assert.match(await app.avaliar("document.getElementById('recados-linha').textContent"), /contato de confiança/);
   assert.strictEqual(await app.avaliar("document.getElementById('rotulo-modo').textContent"), 'Auto');
+  // Desligar o "Segurar" solta o que esperava, e o próximo desconhecido entra direto.
+  assert.strictEqual(await app.avaliar("document.querySelector('[data-cfg=canalSegurar]').checked"), true, 'ligado de fábrica');
+  await app.avaliar("document.querySelector('[data-cfg=canalSegurar]').click()");
+  await app.esperar("document.querySelectorAll('#mensagens .msg-bastidor-externo').length === 2", 15000);
+  await app.esperar("document.getElementById('config-confiaveis-linha').hidden", 5000);
+  await app.avaliar("document.querySelector('[data-cfg=canalSegurar]').scrollIntoView({ block: 'center' })");
+  await app.espera(300);
+  if (process.env.ORQ_FOTO3) await app.print(process.env.ORQ_FOTO3);
+  fila.push({ id: 'k3', time: s, topic: 'para-ana', message: 'de ninguém conhecido', tags: [] });
+  await app.esperar("document.querySelectorAll('#mensagens .msg-bastidor-externo').length === 3", 40000);
+  assert.strictEqual(await app.avaliar("document.querySelectorAll('#recados-segurados-linha .recado').length"), 0);
+  assert.strictEqual(await app.avaliar("document.getElementById('rotulo-modo').textContent"), 'Auto');
   // Tirar o contato tira a confiança.
   await app.avaliar("(() => { const c = document.querySelector('[data-cfg=canalContatos]'); c.value = 'Carla: para-carla'; c.dispatchEvent(new Event('change', { bubbles: true })); })()");
   await app.esperar("window.orq.config.ler().then((c) => c.canalConfiaveis.length === 0)", 5000);

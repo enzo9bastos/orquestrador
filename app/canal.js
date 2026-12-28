@@ -62,6 +62,7 @@ function ajustes(cfg) {
   else if (ativo && !/^https?:\/\//.test(host)) falta = 'o endereço do servidor precisa começar com http:// ou https://';
   else if (ativo && !cliente.token) falta = `falta o token (default-token em ${cfg.canalArquivoCliente || '~/.config/ntfy/client.yml'})`;
   return { ativo, pronto: ativo && !falta, falta, host, token: cliente.token, minhaCaixa, contatos,
+    segurar: cfg.canalSegurar !== false,
     confiaveis: Array.isArray(cfg.canalConfiaveis) ? cfg.canalConfiaveis : [],
     // Anexos: quanto o servidor aceita por arquivo e por quantos dias guarda (o
     // servidor combinado: 5 MB e 7 dias). Vêm da configuração; o que chega
