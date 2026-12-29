@@ -1214,6 +1214,8 @@
     "Meu nome no canal": "My name on the channel",
     "Como os outros veem quem mandou.": "How others see who sent it.",
     "Contatos": "Contacts",
+    "Segurar recados em repetição para o orquestrador": "Hold repeated messages to the orchestrator",
+    "Ligado: do 31º recado do mesmo projeto em 10 minutos em diante, espera você liberar na aba Recados. Desligado: o recado de agente para o orquestrador nunca espera. Entre dois agentes a proteção continua.": "On: from the 31st message of the same project within 10 minutes, it waits for your release in the Messages tab. Off: a message from an agent to the orchestrator never waits. Between two agents the protection stays.",
     "Segurar recados de fora": "Hold messages from outside",
     "Ligado: o recado espera você liberar, e a conversa passa ao modo Perguntar. Desligado: todo recado entra direto, de quem quer que escreva na sua caixa, inclusive os que estão segurados agora.": "On: the message waits for your release, and the conversation switches to Ask mode. Off: every message goes straight in, from anyone who writes to your inbox, including the ones held now.",
     "Contatos de confiança": "Trusted contacts",

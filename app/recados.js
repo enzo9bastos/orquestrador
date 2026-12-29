@@ -110,8 +110,10 @@ function responderAgente(dir, req, dados) {
 }
 
 // Freio: conta os recados recentes de um projeto (ao orquestrador) ou de uma
-// dupla de agentes (nos dois sentidos).
+// dupla de agentes (nos dois sentidos). Ao orquestrador, a pessoa pode desligar
+// (freioOrquestrador); entre agentes vale sempre.
 function freio(lista, r, agora) {
+  if (r.para.tipo === 'orquestrador' && require('./config').ler().freioOrquestrador === false) return false;
   const desde = agora - JANELA_MS;
   const mesmos = lista.filter((x) => x.ts >= desde && x.estado !== 'recusado' && x.de.tipo === 'agente' && (r.para.tipo === 'orquestrador'
     ? x.para.tipo === 'orquestrador' && x.de.alvo === r.de.alvo
@@ -335,6 +337,12 @@ function liberar(id) {
 function soltarSegurados() {
   const l = ler(5000).filter((x) => x.canal && x.de && x.de.tipo === 'externo' && (x.estado === 'segurado' || x.estado === 'novo'));
   for (const r of l) mudar(r.id, { estado: 'novo', motivo: null, direto: true });
+  return l.length;
+}
+// Desligou o freio para o orquestrador: os recados de agente que ele segurava entram.
+function soltarFreioOrquestrador() {
+  const l = ler(5000).filter((x) => x.estado === 'segurado' && x.de && x.de.tipo === 'agente' && x.para && x.para.tipo === 'orquestrador');
+  for (const r of l) mudar(r.id, { estado: 'novo', motivo: null });
   return l.length;
 }
 const deForaLiberado = () => require('./config').ler().canalSegurar !== false && ler(5000).some((x) => x.canal && x.de && x.de.tipo === 'externo' && x.liberadoEm);
@@ -836,4 +844,4 @@ function lembrar(dir, { titulo, texto, tipo = 'decisao', autor = 'orquestrador' 
   throw new Error('não achei um nome livre para a nota');
 }
 
-module.exports = { soltarSegurados, voltarAtrasExterno, PRAZO_VOLTAR_ATRAS, aprovacaoRecente, conferindoExternos, conferirAutorizacao, ler, lerVezes, recolher, entregar, embrulho, liberar, instalar, escreverQuadros, pedir, decidirPedido, decidir, pedirExterno, decidirExterno, externosNaFila, anexoEnviado, anexosParaBaixar, anexoBaixado, anexoFalhou, comAnexoPorId, concluirExterno, adiarExterno, recebidoExterno, pedidosNaFila, pedidosRodando, marcarRodando, largarRodando, concluirPedido, gruposDeMemoria, sincronizarMemoria, instalarNosAgentes, acharFrente, mandarAoAgente, memoria, lembrar, arquivoLog, arquivoVezes, LIMITE, MARCA };
+module.exports = { soltarSegurados, soltarFreioOrquestrador, voltarAtrasExterno, PRAZO_VOLTAR_ATRAS, aprovacaoRecente, conferindoExternos, conferirAutorizacao, ler, lerVezes, recolher, entregar, embrulho, liberar, instalar, escreverQuadros, pedir, decidirPedido, decidir, pedirExterno, decidirExterno, externosNaFila, anexoEnviado, anexosParaBaixar, anexoBaixado, anexoFalhou, comAnexoPorId, concluirExterno, adiarExterno, recebidoExterno, pedidosNaFila, pedidosRodando, marcarRodando, largarRodando, concluirPedido, gruposDeMemoria, sincronizarMemoria, instalarNosAgentes, acharFrente, mandarAoAgente, memoria, lembrar, arquivoLog, arquivoVezes, LIMITE, MARCA };

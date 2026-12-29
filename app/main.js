@@ -655,6 +655,7 @@ ipcMain.handle('config:gravar', (_e, mudancas) => {
     conversa.acertarPresas();
     if (!ok.canalSegurar && recados.soltarSegurados()) cicloRecados();
   }
+  if (ok.freioOrquestrador === false && recados.soltarFreioOrquestrador()) cicloRecados();
   if (celular && Object.keys(ok).some((k) => /^celular/.test(k))) celular.ligar();
   return { ...config.cru(), arquivo: config.ARQ, recusado };
 });

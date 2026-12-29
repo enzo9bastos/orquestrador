@@ -136,6 +136,10 @@ const PADRAO = {
   canalMinhaCaixa: null,
   canalMeuNome: null,
   canalContatos: [],
+  // Freio contra loop também para o orquestrador: do 31º recado do mesmo projeto em 10 min
+  // em diante, espera a pessoa liberar. false: recado de agente ao orquestrador nunca para.
+  // Entre dois agentes o freio vale sempre.
+  freioOrquestrador: true,
   // Segurar o recado que chega de fora até a pessoa liberar (e pôr a conversa no Perguntar).
   // false: todo recado entra direto, e nada disso vale.
   canalSegurar: true,
@@ -322,7 +326,7 @@ function validar(m) {
       case 'canalPastaAnexos': aceitar(k, !texto(v) || (/^(~|\/)/.test(texto(v)) && !texto(v).split('/').includes('..')), semBarraNoFim(texto(v)) || null); break;
       case 'canalAnexoMaxMB': aceitar(k, typeof v === 'number' && v >= 1 && v <= 20, v); break;
       case 'canalAnexoDias': aceitar(k, Number.isInteger(v) && v >= 1 && v <= 365, v); break;
-      case 'canalSegurar': case 'canalAprovarEnvio': case 'canalSemAprovarCiente': case 'canalSemAprovarInformacao': aceitar(k, typeof v === 'boolean', v); break;
+      case 'freioOrquestrador': case 'canalSegurar': case 'canalAprovarEnvio': case 'canalSemAprovarCiente': case 'canalSemAprovarInformacao': aceitar(k, typeof v === 'boolean', v); break;
       case 'fontesRepertorio': aceitar(k, Array.isArray(v) && v.every((f) => f && texto(f.nome) && texto(f.caminho)), () => v.map((f) => ({ nome: texto(f.nome), ferramenta: texto(f.ferramenta) || 'outra', caminho: texto(f.caminho) }))); break;
       case 'pastasNotas': aceitar(k, Array.isArray(v) && v.every((p) => p && texto(p.caminho)), () => v.map((p) => ({ nome: texto(p.nome) || null, caminho: texto(p.caminho) }))); break;
       case 'reunioesPasta': aceitar(k, /^(~|\/)/.test(texto(v)) && !texto(v).split('/').includes('..'), semBarraNoFim(texto(v))); break;

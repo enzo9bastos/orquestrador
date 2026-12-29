@@ -98,6 +98,23 @@ test('freio: a partir do 31º recado do mesmo projeto em 10 min, segura; liberar
   assert.throws(() => recados.liberar(segurado.id), /não está segurado/);
 });
 
+test('freioOrquestrador desligado: recado ao orquestrador nunca para, solta o que estava preso, e entre agentes o freio continua', () => {
+  const config = require('../../config');
+  const p = projeto('freio-orq'), q = projeto('freio-orq-b');
+  const frentes = [frente(p, 'Agente 7'), frente(q, 'Agente 8')];
+  const manda = (extra) => { for (let i = 1; i <= recados.LIMITE + 1; i++) agente(p.dir, '', { args: ['enviar', `r ${i}`, ...extra] }); return recados.recolher([p, q], frentes); };
+  const preso = manda([]).find((r) => r.estado === 'segurado');
+  assert.ok(preso, 'ligado de fábrica: segura');
+  try {
+    config.gravar({ freioOrquestrador: false });
+    assert.strictEqual(recados.soltarFreioOrquestrador(), 1);
+    assert.strictEqual(recados.ler(5000).find((r) => r.id === preso.id).estado, 'novo');
+    assert.ok(manda([]).every((r) => r.estado === 'novo'), 'ao orquestrador nada para');
+    assert.strictEqual(manda(['--para', 'Agente 8']).filter((r) => r.estado === 'segurado').length, 1, 'entre agentes continua');
+    assert.strictEqual(recados.soltarFreioOrquestrador(), 0, 'não solta o preso entre agentes');
+  } finally { config.gravar({ freioOrquestrador: true }); }
+});
+
 test('entregar: só com o orquestrador vivo, embrulhado em <orq-recado>, uma vez só', () => {
   const mandados = [];
   const conversa = (vivo) => ({ lista: () => [{ id: 'orq', orquestrador: true, vivo }], mandar: (id, t) => mandados.push([id, t]) });

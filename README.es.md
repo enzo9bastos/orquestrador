@@ -594,7 +594,8 @@ posterior puede leer — sea cual sea la IA en la que corra. Todo son archivos l
   contra un agente hostil, que puede escribir en la carpeta de su propio proyecto.
 - **Freno contra bucles.** A partir del 31.º mensaje del mismo proyecto al orquestador, o entre los mismos dos agentes
   (en ambos sentidos), en 10 minutos, la app los retiene; la pestaña **Messages** los muestra arriba, en **Held by
-  the app**, con un botón **Release** (el número de la pestaña los cuenta).
+  the app**, con un botón **Release** (el número de la pestaña los cuenta). *Hold repeated messages to the orchestrator*
+  (Settings › Orchestration) apaga el primer caso; entre dos agentes vale siempre.
 
 La pestaña **Messages** lista mensajes y relevos por proyecto y muestra la memoria de cada proyecto; lo que espera tu
 aprobación queda arriba, en **To approve**, y lo que el freno retuvo, justo debajo, en **Held by the app**. Los
