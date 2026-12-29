@@ -4,6 +4,10 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.10 (2026-12-29)
+
+- Answer Claude's questions by voice: each *Other answer* field now has its own microphone. Speak, then press *Answer*; it waits for your last sentence. `Ctrl+Shift+D` works there too, and picking an option or leaving the conversation turns the microphone off
+
 ## 0.29.9 (2026-12-28)
 
 - New setting *Hold messages from outside* (on by default). Turn it off and every message from the channel goes straight into the conversation, including the ones held now, and the conversation no longer gets stuck in Ask mode
