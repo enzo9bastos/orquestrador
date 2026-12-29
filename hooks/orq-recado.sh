@@ -27,7 +27,11 @@
 # .orq/memoria/<data>-<assunto>.md, uma nota por arquivo; nunca apaga nem
 # reescreve nota, só acrescenta.
 set -euo pipefail
-raiz="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+# Instalado em <projeto>/.orq/bin: o projeto é a pasta de cima, de onde quer que o
+# agente chame (num worktree dentro do container o git não acha a raiz).
+aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)"
+case "$aqui" in */.orq/bin) doscript="${aqui%/.orq/bin}" ;; *) doscript="" ;; esac
+raiz="${CLAUDE_PROJECT_DIR:-${doscript:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}}"
 cmd="${1:-}"; shift || true
 
 opcao() { # opcao --tipo padrão "$@": devolve o valor em VAL, --para em PARA,

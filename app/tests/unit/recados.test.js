@@ -68,6 +68,18 @@ test('script do agente: lembrar nunca sobrescreve; memoria, buscar e ler acham a
   assert.match(m[0].texto, /porta 4010/);
 });
 
+test('script instalado, rodado de dentro de .orq sem CLAUDE_PROJECT_DIR: nota e recado vão para o projeto, não para .orq/.orq', () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'orq-raiz-'));
+  recados.instalar(dir);
+  const env = { ...process.env }; delete env.CLAUDE_PROJECT_DIR;
+  const roda = (...args) => spawnSync('bash', ['bin/orq-recado', ...args], { cwd: path.join(dir, '.orq'), env, encoding: 'utf8' });
+  assert.strictEqual(roda('lembrar', 'onde fica', 'na raiz').status, 0);
+  assert.strictEqual(roda('enviar', 'oi').status, 0);
+  assert.strictEqual(fs.readdirSync(path.join(dir, '.orq', 'memoria')).length, 1);
+  assert.strictEqual(fs.readdirSync(path.join(dir, '.orq', 'recados', 'saida')).length, 1);
+  assert.ok(!fs.existsSync(path.join(dir, '.orq', '.orq')));
+});
+
 test('recolher: só aceita agente do app; o de fora é recusado', () => {
   const p = projeto('c');
   agente(p.dir, 'sess-app', { args: ['enviar', 'terminei a parte 1', '--tipo', 'pronto'] });
