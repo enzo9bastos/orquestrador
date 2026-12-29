@@ -7,6 +7,7 @@ last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 ## 0.29.10 (2026-12-29)
 
 - Answer Claude's questions by voice: each *Other answer* field now has its own microphone. Speak, then press *Answer*; it waits for your last sentence. `Ctrl+Shift+D` works there too, and picking an option or leaving the conversation turns the microphone off
+- Fixed: after Esc with a queued message, the conversation could stay "working" forever, or hold the next message in the queue
 
 ## 0.29.9 (2026-12-28)
 

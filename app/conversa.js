@@ -1397,7 +1397,7 @@ class Conversa {
     const i = this.fila.findIndex((m) => m.uuid === uuid);
     if (i < 0) return;
     const [m] = this.fila.splice(i, 1);
-    this.info.ocupado = true;
+    this.info.ocupado = true; this.esperaLeitura = false;
     this.bastidor = false; // a resposta agora também é para a pessoa
     if (m.imagens.length || MIDIA_NO_TEXTO.test(String(m.texto || ''))) this.visto.midia = true;
     this.avisarFila();
@@ -1406,6 +1406,7 @@ class Conversa {
   // O processo que tinha as mensagens saiu sem ler: elas voltam a esperar no app, nada se perde.
   devolverEntregues() {
     if (!this.fila.some((m) => m.entregue)) return;
+    this.esperaLeitura = false;
     for (const m of this.fila) { m.entregue = false; m.uuid = null; }
     this.avisarFila();
   }
@@ -1416,13 +1417,16 @@ class Conversa {
     if (!r || r.cancelled !== true || m.uuid !== uuid || !this.fila.includes(m)) return false;
     m.entregue = false; m.uuid = null;
     this.mandadas.delete(uuid);
+    // O turno acabou antes desta resposta e a conversa ficou esperando o Claude abrir outro com a
+    // mensagem (andarFila). Ela voltou: não vem turno nenhum, a conversa está livre.
+    if (this.esperaLeitura && !this.fila.some((x) => x.entregue)) { this.esperaLeitura = false; this.info.ocupado = false; this.avisarInfo(); }
     return true;
   }
   // A fila anda uma mensagem por turno. Parada pelo usuário, só anda o que ele marcou "enviar já".
   andarFila() {
     if (this.info.ocupado || !this.fila.length) return false;
     // Entregue no finzinho do turno: o Claude abre outro turno com ela sozinho.
-    if (this.fila.some((m) => m.entregue)) { this.info.ocupado = true; this.avisarInfo(); return false; }
+    if (this.fila.some((m) => m.entregue)) { this.info.ocupado = true; this.esperaLeitura = true; this.avisarInfo(); return false; }
     if (this.filaParada && !this.fila[0].ja) return false;
     const m = this.fila.shift();
     this.avisarFila();
@@ -1430,6 +1434,8 @@ class Conversa {
     return true;
   }
   daCaixa(texto, imagens = [], exibir = null, { agora = false } = {}) {
+    // Fila vazia não está parada: a que o Esc parou já saiu toda (enviada ou tirada).
+    if (!this.fila.length) this.filaParada = false;
     if (!this.info.ocupado) {
       if (!this.fila.length) { this.mandar(texto, imagens, exibir, { doUsuario: true }); return { enviada: true }; }
       // Havia fila parada: esta entra no fim e a fila volta a andar, na ordem.
@@ -1451,7 +1457,7 @@ class Conversa {
     const i = this.fila.findIndex((m) => m.id === id);
     if (i < 0) return false;
     const m = this.fila[i];
-    if (m.entregue) return this.recolher(m).then((ok) => ok && this.tirarDaFila(id));
+    if (m.entregue) return this.recolher(m).then((ok) => { const tirou = ok && this.tirarDaFila(id); if (tirou) this.andarFila(); return tirou; });
     this.fila.splice(i, 1);
     this.avisarFila();
     return true;
