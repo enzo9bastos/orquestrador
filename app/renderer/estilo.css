@@ -2139,6 +2139,11 @@ body.sem-agentes #nova-conversa-barra { display: inline-flex; }
 /* O anel cresce com o volume do microfone: a pessoa vê que ele está ouvindo. */
 .botao-ditar.ligado::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--perigo); opacity: .28; transform: scale(calc(1 + var(--nivel, 0) * .55)); transition: transform .09s linear; }
 .botao-ditar.preparando { animation: ditar-espera 1s ease-in-out infinite; }
+/* O microfone dentro do campo de resposta de uma pergunta: fica no pé do campo quando ele cresce. */
+.campo-com-voz { position: relative; }
+.campo-com-voz .outra { padding-right: 42px; }
+.campo-com-voz .botao-ditar { position: absolute; right: 3px; bottom: 3px; width: 28px; height: 28px; margin: 0; border-radius: var(--r-sm); }
+.campo-com-voz:has(.botao-ditar.ligado) .outra { border-color: color-mix(in srgb, var(--perigo) 55%, var(--borda)); box-shadow: none; }
 @keyframes ditar-espera { 50% { opacity: .55; } }
 .ditando { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--fg-3); padding: 4px 4px 0; }
 .ditando[hidden], .ditando [hidden] { display: none; }

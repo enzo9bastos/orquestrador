@@ -705,6 +705,17 @@
   caixa.addEventListener('scroll', () => { dicaLink.hidden = true; });
 
   // --- perguntas e permissões --------------------------------------------
+  // O campo de resposta escrita, com o microfone dentro (quem ouve e escreve é o ditado-tela.js).
+  const comVoz = (campo) => `<div class="campo-com-voz">${campo}<button type="button" class="botao-ditar ditar-resposta" title="Ditar a resposta: fale e o texto aparece aqui" aria-label="Ditar a resposta" aria-pressed="false"><svg class="ico" viewBox="0 0 16 16"><rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.25 7.5a4.75 4.75 0 0 0 9.5 0M8 12.25v2.25M5.5 14.5h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></div>`;
+  // Com o microfone aberto num campo do cartão, a última frase entra antes de a resposta ir.
+  // Devolve false quando não é para seguir: já havia um clique esperando, ou o cartão fechou.
+  async function vozTerminou(cartao) {
+    if (!window.orqDitado || !window.orqDitado.noCartao(cartao)) return true;
+    if (cartao._esperandoVoz) return false;
+    cartao._esperandoVoz = true;
+    try { await window.orqDitado.terminarNo(cartao); } finally { cartao._esperandoVoz = false; }
+    return cartao.isConnected && !cartao.classList.contains('respondido');
+  }
   function cartaoPedido(p) {
     if (document.querySelector(`[data-pedido="${CSS.escape(p.id)}"]`)) return;
     const el = document.createElement('div');
@@ -718,7 +729,7 @@
         ? '<input type="password" class="outra secreta" autocomplete="off" spellcheck="false" placeholder="Resposta secreta…  (Enter responde)">'
           + '<p class="nota aviso-secreta">Resposta secreta: não aparece na tela nem no histórico do app. O Codex guarda o que você digitar no histórico dele (~/.codex/sessions/).</p>'
         : q.isOther === false && (q.options || []).length ? ''
-          : '<textarea class="outra" rows="1" placeholder="Outra resposta…  (Enter responde · Shift+Enter quebra linha · Ctrl+V cola print)"></textarea>');
+          : comVoz('<textarea class="outra" rows="1" placeholder="Outra resposta…  (Enter responde · Shift+Enter quebra linha · Ctrl+V cola print)"></textarea>'));
       el.innerHTML = (p.entrada.questions || []).map((q, i) => `
         <fieldset class="pergunta" data-i="${i}" data-multi="${q.multiSelect ? 1 : 0}">
           <legend><span class="etiqueta">${esc(q.header || 'Pergunta')}</span>${esc(q.question)}${q.multiSelect ? '<span class="dica-multi">Pode marcar mais de uma</span>' : ''}</legend>
@@ -1200,6 +1211,7 @@
   });
 
   async function enviarRespostas(cartao) {
+    if (!await vozTerminou(cartao)) return;
     const p = pedidos.get(cartao.dataset.pedido);
     const respostas = {};
     // Prints coladas na pergunta: a resposta da pergunta só leva texto, então
@@ -2576,7 +2588,7 @@
       if (o && o.foco === false) { entrada.value = t; ajustarAltura(); desenharModoShell(); } else porNaCaixa(t);
     },
     // Para o editor de texto (editor-caixa-tela.js) e os testes: quando os atalhos da caixa valem, e o rascunho guardado.
-    caixaAtende: () => caixaAtende(),
+    caixaAtende: (campo) => caixaAtende(campo),
     atalhoDaCaixa: (nome) => atalhoDaCaixa(nome),
     rascunho: { alternar: () => alternarRascunho(), tem: () => !!guardado },
     titulo: () => { const c = listaConversas.find((x) => x.id === ativa); return c ? c.titulo || '' : ''; },
@@ -2805,8 +2817,9 @@
   let voltouSozinho = null; // o texto que voltou sozinho depois do último envio
   // Os atalhos da caixa de mensagem valem com a conversa na frente, sem janela por cima e com o
   // teclado na caixa (ou em lugar nenhum). Fora disso a tecla segue o caminho dela.
-  const caixaAtende = () => $('aba-orquestrador').classList.contains('ativa') && !document.querySelector(POR_CIMA)
-    && (!document.activeElement || document.activeElement === document.body || document.activeElement === entrada);
+  // campo: outro campo da conversa onde o atalho também vale (a resposta de uma pergunta, no ditado).
+  const caixaAtende = (campo) => $('aba-orquestrador').classList.contains('ativa') && !document.querySelector(POR_CIMA)
+    && (!document.activeElement || document.activeElement === document.body || document.activeElement === entrada || !!campo);
   const atalhoDaCaixa = (nome) => (window.orqColunas && window.orqColunas.atalho ? window.orqColunas.atalho(nome) : ((window.orqAtalhos && window.orqAtalhos.SOLTOS[nome]) || {}).padrao || '');
   function desenharGuardado() {
     $('rascunho-guardado').hidden = !guardado;
@@ -3270,7 +3283,7 @@
           <button type="button" class="opcao unica" data-decidir="1" role="radio" aria-checked="false"><strong>Aprovar</strong><span>${esc(r.canal ? `Sai agora para ${r.para.nome}` : 'Roda com permissão de escrever')}</span></button>
           <button type="button" class="opcao unica" data-decidir="0" role="radio" aria-checked="false"><strong>Negar</strong><span>Não sai; o orquestrador recebe o seu motivo</span></button>
         </div>
-        <textarea class="outra" rows="1" maxlength="2000" placeholder="Orientação ou motivo (opcional; escreva antes de escolher)"></textarea>
+        ${comVoz('<textarea class="outra" rows="1" maxlength="2000" placeholder="Orientação ou motivo (opcional; escreva antes de escolher)"></textarea>')}
       </fieldset>`;
     if (r.anexos && r.anexos.length) anexosNoCartao(el, r);
     grupo = null;
@@ -3320,6 +3333,7 @@
     desenharAprovacoes();
   }
   async function decidirAprovacao(c, aprovar) {
+    if (!await vozTerminou(c)) return;
     c.querySelectorAll('button').forEach((x) => { x.disabled = true; });
     const editavelEl = c.querySelector('.texto-aprovacao-editavel');
     const editavel = editavelEl && !editavelEl.hidden ? editavelEl : null; // só manda texto se a pessoa editou

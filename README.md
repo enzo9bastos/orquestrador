@@ -184,7 +184,8 @@ protocol), so there is no terminal to babysit.
   yourself, with Enter. If you turn on *Send by voice* (off by default), ending what you say with the send phrase
   ("send message", or one you choose) sends the message, without the phrase; in the middle of a sentence the
   phrase is just text. The same button, the shortcut or Esc stops it, and it also stops when you send the message,
-  leave the conversation tab or stay a minute without speaking. Transcription runs on the computer
+  leave the conversation tab or stay a minute without speaking. The questions Claude asks have their own
+  microphone, inside the *Other answer* field: speak and press *Answer*. Transcription runs on the computer
   (faster-whisper, the same engine as meeting mode); the audio is not saved and never leaves the computer.
   Which model, and how the text shows up: with an NVIDIA card, the robust model writes while you speak. Without
   one, dictation uses the light model, which also writes while you speak and makes more mistakes; when the

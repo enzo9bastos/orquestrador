@@ -196,7 +196,8 @@ que no hay ninguna terminal que vigilar.
   tú, con Enter. Si activas *Send by voice* (viene apagado), terminar lo que dices con la frase acordada ("send
   message", u otra que elijas) envía el mensaje, sin la frase; en medio de una oración la frase es solo texto. El
   mismo botón, el atajo o Esc lo detienen, y también se detiene cuando envías el mensaje, sales de la pestaña de
-  la conversación o pasas un minuto sin hablar. La transcripción corre en el ordenador (faster-whisper, el mismo
+  la conversación o pasas un minuto sin hablar. Las preguntas que hace Claude tienen su propio micrófono, dentro
+  del campo *Other answer*: habla y haz clic en *Answer*. La transcripción corre en el ordenador (faster-whisper, el mismo
   motor del modo reunión); el audio no se guarda y nunca sale del ordenador.
   Qué modelo, y cómo aparece el texto: con tarjeta NVIDIA, el modelo robusto escribe mientras hablas. Sin ella,
   el dictado usa el modelo ligero, que también escribe mientras hablas y se equivoca más; cuando el ordenador

@@ -23,15 +23,49 @@
 // falta corrigir, a faixa avisa; o enviar por voz espera a correção chegar (a mensagem vai
 // corrigida); o Enter manda na hora o que está na caixa. Se a pessoa mexeu no texto, a correção
 // não entra.
+//
+// Onde o texto entra (o "alvo"): a caixa de mensagem ou o campo "Outra resposta" de um cartão de
+// pergunta, que tem o próprio microfone (pedido de 29/12). É um ditado só: ligar num lugar para o
+// outro. No cartão, a faixa fica embaixo do campo, "Responder" espera a última frase terminar, e
+// o ditado acaba se o cartão for respondido, sair da tela, ou se a pessoa escolher uma opção.
 (() => {
   const D = window.orq && window.orq.ditado;
   if (!D || !window.orqConversa) return;
   const V = window.orqConversa;
   const A = window.orqAtalhos;
-  const $ = (id) => document.getElementById(id);
+  // Guardados na primeira vez: a faixa muda de lugar e pode sair da tela junto com um cartão.
+  const achados = {};
+  const $ = (id) => achados[id] || (achados[id] = document.getElementById(id));
   const entrada = $('entrada');
-  const botao = $('ditar');
   const faixa = $('ditando');
+  const CAIXA = {
+    campo: entrada, botao: $('ditar'), titulo: 'Ditar: fale e o texto aparece aqui',
+    por: (texto) => V.porNaCaixa(texto, { foco: false }),
+    enviar: () => $('compositor').requestSubmit(),
+    porFaixa: () => $('rascunho-guardado').before(faixa),
+  };
+  // O campo "Outra resposta" de um cartão ainda aberto. O aviso de "input" é o mesmo de quem
+  // digita: o campo cresce e, na escolha única, a opção marcada deixa de valer.
+  function alvoDoCampo(campo) {
+    const cartao = campo.closest('.cartao-pedido');
+    const responder = cartao.querySelector('[data-enviar-resposta]');
+    return {
+      campo, cartao, botao: campo.parentElement.querySelector('.ditar-resposta'), titulo: 'Ditar a resposta: fale e o texto aparece aqui',
+      por: (texto) => { campo.value = texto; campo.dispatchEvent(new Event('input', { bubbles: true })); },
+      enviar: responder ? () => responder.click() : null, // sem "Responder" (aprovar um recado), a voz só escreve
+      porFaixa: () => campo.parentElement.after(faixa),
+    };
+  }
+  const CAMPO = '.cartao-pedido:not(.respondido) textarea.outra';
+  // O campo de resposta em que o teclado está (ou o da pergunta cuja opção está em foco).
+  function campoEmFoco() {
+    const f = document.activeElement;
+    if (!f || !f.closest || !f.closest('#mensagens')) return null;
+    if (f.matches(CAMPO)) return f;
+    const pergunta = f.closest('.pergunta');
+    return pergunta ? pergunta.querySelector(CAMPO) : null;
+  }
+  let alvo = CAIXA;
 
   let estado = 'parado'; // parado | preparando | ouvindo | terminando
   let id = null; // o ditado de agora (texto de um ditado antigo é ignorado)
@@ -55,12 +89,12 @@
 
   function pintar() {
     const ligado = ativo();
-    botao.classList.toggle('ligado', ligado);
-    botao.classList.toggle('preparando', estado === 'preparando' || estado === 'terminando');
-    botao.setAttribute('aria-pressed', ligado ? 'true' : 'false');
-    botao.title = ligado ? 'Parar de ouvir' : 'Ditar: fale e o texto aparece aqui';
+    alvo.botao.classList.toggle('ligado', ligado);
+    alvo.botao.classList.toggle('preparando', estado === 'preparando' || estado === 'terminando');
+    alvo.botao.setAttribute('aria-pressed', ligado ? 'true' : 'false');
+    alvo.botao.title = ligado ? 'Parar de ouvir' : alvo.titulo;
     faixa.hidden = !ligado;
-    $('compositor').classList.toggle('ditando-ligado', ligado);
+    $('compositor').classList.toggle('ditando-ligado', ligado && alvo === CAIXA);
     for (const e of ['preparando', 'ouvindo', 'terminando']) $(`ditando-${e}`).hidden = estado !== e;
     // Com o enviar por voz ligado, a faixa troca a frase de sempre pela que ensina o que dizer;
     // enquanto falta corrigir ou escrever, pela que diz isso (uma frase só de cada vez: a faixa
@@ -82,7 +116,7 @@
     $('ditando-corrigindo-curto').hidden = !corrigindo || !frases.length;
     $('ditando-enviando').hidden = !ligado || !envio;
     $('ditando-frase').textContent = frases.length ? `“${frases[0]}”` : '';
-    if (!ligado) botao.style.removeProperty('--nivel');
+    if (!ligado) alvo.botao.style.removeProperty('--nivel');
   }
 
   // --- enviar por voz -------------------------------------------------------------------
@@ -123,7 +157,8 @@
   function enviarPorVoz() {
     sobra = envio ? envio.depois : [];
     cancelarEnvio();
-    $('compositor').requestSubmit();
+    if (alvo !== CAIXA) { sobra = []; alvo.enviar(); return; }
+    alvo.enviar();
     // Nada foi enviado (a caixa estava vazia): o que foi falado depois continua sendo desta mensagem.
     if (sobra.length) { for (const t of sobra) pecas.push({ de: -1, ate: -1, texto: t, revisto: true, comando: false }); sobra = []; escrever(); }
     pintar();
@@ -142,18 +177,18 @@
     const a = antes && dito && !/\s$/.test(antes) ? `${antes} ` : antes;
     const d = depois && dito && !/^[\s.,;:!?)]/.test(depois) ? ` ${depois}` : depois;
     const texto = a + dito + d;
-    V.porNaCaixa(texto, { foco: false });
+    alvo.por(texto);
     ultimo = texto;
     const cursor = (a + dito).length;
-    if (document.activeElement === entrada) entrada.setSelectionRange(cursor, cursor);
-    if (!depois) entrada.scrollTop = entrada.scrollHeight;
+    if (document.activeElement === alvo.campo) alvo.campo.setSelectionRange(cursor, cursor);
+    if (!depois) alvo.campo.scrollTop = alvo.campo.scrollHeight;
   }
   // A caixa mudou por fora do ditado (a pessoa digitou, colou, trouxe um rascunho): o que está
   // nela agora é o texto de partida, e a fala daqui em diante entra onde o cursor está. O trecho
   // que estava aberto é largado (o que dele já aparecia fica como a pessoa deixou).
   function ancorar() {
-    const v = entrada.value;
-    const pos = document.activeElement === entrada ? entrada.selectionEnd : v.length;
+    const v = alvo.campo.value;
+    const pos = document.activeElement === alvo.campo ? alvo.campo.selectionEnd : v.length;
     antes = v.slice(0, pos);
     depois = v.slice(pos);
     pecas = []; previa = '';
@@ -168,22 +203,46 @@
     pintar(); // o que esperava correção não espera mais
   }
 
-  async function comecar() {
+  // O fim, por qualquer caminho: apaga o botão, devolve a faixa à caixa de mensagem e avisa quem esperava.
+  let esperando = [];
+  function acabou() {
+    estado = 'parado';
+    pintar();
+    vigia.disconnect();
+    if (alvo !== CAIXA) { alvo = CAIXA; alvo.porFaixa(); }
+    const l = esperando; esperando = [];
+    for (const f of l) f();
+  }
+  const ateParar = () => new Promise((ok) => { if (ativo()) esperando.push(ok); else ok(); });
+  // Para na hora, sem esperar a última frase (ela não tem mais para onde ir).
+  function largar() {
+    if (!ativo()) return;
+    cancelarEnvio(); escrevendo = false;
+    acabou();
+    D.largar().catch(() => {});
+  }
+  // O cartão foi respondido, fechado, ou a pessoa trocou de conversa: o campo não existe mais.
+  const vigia = new MutationObserver(() => { if (alvo !== CAIXA && !alvo.campo.isConnected) largar(); });
+
+  async function comecar(novo = CAIXA) {
     if (ativo()) return;
-    if (window.orqEditorDeTexto && window.orqEditorDeTexto.editando()) { V.aviso('A mensagem está aberta no editor de texto. Termine lá antes de ditar.'); return; }
+    if (novo === CAIXA && window.orqEditorDeTexto && window.orqEditorDeTexto.editando()) { V.aviso('A mensagem está aberta no editor de texto. Termine lá antes de ditar.'); return; }
     estado = 'preparando';
     id = null; epoca = 0; microfone = ''; revisor = false; comPrevia = true; sobra = [];
-    entrada.focus();
+    alvo = novo;
+    if (alvo !== CAIXA) { alvo.porFaixa(); vigia.observe($('mensagens'), { childList: true, subtree: true }); }
+    alvo.campo.focus();
     ancorar();
     pintar();
-    window.orq.config.ler().then((c) => { continua = !!(c && c.ditadoContinua === true); frases = frasesDe(c); pintar(); }).catch(() => {});
+    window.orq.config.ler().then((c) => { continua = !!(c && c.ditadoContinua === true); frases = novo.enviar ? frasesDe(c) : []; pintar(); }).catch(() => {});
     const r = await D.comecar(antes.slice(-600)).catch((e) => ({ erro: String((e && e.message) || e) }));
     if (r && r.ok) {
       if (ativo() && id === null) { id = r.id; microfone = r.microfone || ''; pintar(); }
+      else if (!ativo()) D.largar().catch(() => {}); // desistiu enquanto o microfone abria: solta
       return;
     }
-    estado = 'parado';
-    pintar();
+    if (!ativo()) return; // já largado
+    acabou();
     V.aviso(`Não consegui ligar o ditado: ${(r && r.erro) || 'erro desconhecido'}. O texto da caixa continua como estava.`, 'erro');
   }
   // Parar: o que estava sendo falado é fechado e entra na caixa; depois o microfone é solto.
@@ -198,14 +257,31 @@
     pintar();
     const vez = ++paradas;
     await D.parar().catch(() => null);
-    setTimeout(() => { if (estado === 'terminando' && vez === paradas) { estado = 'parado'; pintar(); } }, 1500);
+    setTimeout(() => { if (estado === 'terminando' && vez === paradas) { acabou(); D.largar().catch(() => {}); } }, 1500);
   }
-  const alternar = () => (ativo() ? parar() : comecar());
+  // Liga ou para. Ligar num lugar com o ditado aberto em outro: o outro termina primeiro.
+  async function alternar(novo = CAIXA) {
+    if (!ativo()) return comecar(novo);
+    if (novo.campo === alvo.campo) return parar();
+    const fim = ateParar();
+    parar();
+    await fim;
+    return novo.campo.isConnected ? comecar(novo) : undefined;
+  }
+  // "Responder" com o microfone aberto naquele cartão: a última frase entra antes de a resposta ir.
+  const noCartao = (cartao) => ativo() && !!cartao && alvo.cartao === cartao;
+  function terminarNo(cartao) {
+    if (!noCartao(cartao)) return Promise.resolve();
+    cancelarEnvio();
+    const fim = ateParar();
+    parar();
+    return fim;
+  }
   // Depois de um envio que esvaziou a caixa. O que foi enviado é o que estava lá: o trecho que
   // ainda estava aberto não volta para a caixa. Com "continuar ouvindo", a fala seguinte começa
   // a mensagem seguinte; sem, o ditado termina aqui.
   function depoisDeEnviar() {
-    if (!ativo()) return;
+    if (!ativo() || alvo !== CAIXA) return;
     const depoisDaFrase = sobra;
     sobra = [];
     cancelarEnvio();
@@ -221,14 +297,13 @@
       });
       return;
     }
-    estado = 'parado';
-    pintar();
+    acabou();
     D.largar().catch(() => {});
   }
 
   D.aoEvento((e) => {
     if (!e) return;
-    if (e.t === 'nivel') { if (estado === 'ouvindo' || estado === 'preparando') botao.style.setProperty('--nivel', String(Math.max(0, Math.min(1, Number(e.v) || 0)))); return; }
+    if (e.t === 'nivel') { if (estado === 'ouvindo' || estado === 'preparando') alvo.botao.style.setProperty('--nivel', String(Math.max(0, Math.min(1, Number(e.v) || 0)))); return; }
     if (e.t === 'estado') {
       if (!ativo() || e.estado === 'parado') return;
       if (id === null && typeof e.id === 'number') id = e.id;
@@ -244,8 +319,7 @@
       if (!ativo() || (id !== null && e.id !== id)) return;
       if (envio) enviarPorVoz(); // a frase de enviar foi dita e o ditado acabou: manda o que há
       escrevendo = false;
-      estado = 'parado';
-      pintar();
+      acabou();
       if (e.motivo === 'silencio') V.aviso('Parei de ouvir: passou um minuto sem fala. O que você ditou continua na caixa.');
       return;
     }
@@ -256,7 +330,7 @@
       // A correção de trechos já fechados: o texto deles é trocado pelo corrigido.
       const dentro = pecas.filter((x) => x.de >= 0 && x.de >= e.de && x.ate <= e.ate);
       if (!dentro.length) return;
-      if (ultimo !== null && entrada.value !== ultimo) { reancorar(); return; }
+      if (ultimo !== null && alvo.campo.value !== ultimo) { reancorar(); return; }
       if (typeof e.texto === 'string' && e.texto) {
         const ultima = dentro[dentro.length - 1];
         let texto = e.texto;
@@ -275,8 +349,8 @@
       return;
     }
     if (typeof e.texto !== 'string') return;
-    if (window.orqEditorDeTexto && window.orqEditorDeTexto.editando()) { parar(); return; }
-    if (ultimo !== null && entrada.value !== ultimo) { reancorar(); return; }
+    if (alvo === CAIXA && window.orqEditorDeTexto && window.orqEditorDeTexto.editando()) { parar(); return; }
+    if (ultimo !== null && alvo.campo.value !== ultimo) { reancorar(); return; }
     if (e.t === 'final') {
       // Esperando a correção para enviar: o que for falado agora é da mensagem seguinte.
       if (envio) { if (e.texto) envio.depois.push(e.texto); return; }
@@ -293,16 +367,29 @@
     escrever();
   });
   // A pessoa mexeu no texto no meio do ditado.
-  entrada.addEventListener('input', (ev) => { if (ev.isTrusted && ativo() && estado !== 'terminando') reancorar(); });
+  document.addEventListener('input', (ev) => { if (ev.isTrusted && ev.target === alvo.campo && ativo() && estado !== 'terminando') reancorar(); });
 
-  botao.addEventListener('click', () => alternar());
+  CAIXA.botao.addEventListener('click', () => alternar());
+  $('mensagens').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.ditar-resposta');
+    const campo = b && b.parentElement.querySelector(CAMPO);
+    if (campo) alternar(alvoDoCampo(campo));
+  });
+  // Escolher uma opção na escolha única apaga o texto de "Outra resposta": o ditado dele acaba
+  // junto (senão a fala voltaria e desmarcaria a opção). Antes do clique chegar ao cartão.
+  $('mensagens').addEventListener('click', (ev) => {
+    const o = ev.target.closest('.opcao.unica[data-rotulo]');
+    if (o && alvo !== CAIXA && o.closest('.pergunta').contains(alvo.campo)) largar();
+  }, true);
   $('ditando-parar').addEventListener('click', () => parar());
   document.addEventListener('keydown', (ev) => {
     const c = V.atalhoDaCaixa('ditado');
     if (!c || A.deEvento(ev) !== c) return;
-    if (!ativo() && !V.caixaAtende()) return;
+    const campo = campoEmFoco();
+    if (!ativo() && !V.caixaAtende(campo)) return;
     ev.preventDefault();
-    if (ev.isTrusted) alternar(); // o microfone só abre com uma tecla de verdade
+    // Já ouvindo: o atalho para, esteja o teclado onde estiver.
+    if (ev.isTrusted) { if (ativo()) parar(); else comecar(campo ? alvoDoCampo(campo) : CAIXA); } // o microfone só abre com uma tecla de verdade
   });
   // Esc com o ditado ligado e o teclado na caixa: para de ouvir (o texto fica) e a tecla não chega
   // ao resto do app, que no Esc interrompe o agente. Com um menu, uma janela, a busca ou a lista de
@@ -311,7 +398,7 @@
   const MENUS = ['menu-modelo', 'menu-modo', 'menu-uso', 'menu-mais', 'menu-nova', 'menu-pasta'];
   window.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Escape' || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || !ativo() || estado === 'terminando') return;
-    if (!V.caixaAtende() || !$('sugestoes').hidden || MENUS.some((m) => $(m) && !$(m).hidden) || (window.orqBusca && window.orqBusca.aberta())) return;
+    if (!V.caixaAtende(campoEmFoco()) || !$('sugestoes').hidden || MENUS.some((m) => $(m) && !$(m).hidden) || (window.orqBusca && window.orqBusca.aberta())) return;
     ev.preventDefault();
     ev.stopImmediatePropagation();
     parar();
@@ -323,7 +410,7 @@
     ? { grupo: 'Ações', titulo: 'Parar o ditado', faz: () => parar() }
     : { grupo: 'Ações', titulo: 'Ditar a mensagem', sub: 'fale em vez de escrever; o texto aparece na caixa e você envia', faz: () => comecar() }]);
 
-  window.orqDitado = { estado: () => ({ estado, id, epoca, microfone, revisor, previa: comPrevia, escrevendo, faltaCorrigir: pecas.filter((x) => !x.revisto).length, enviando: !!envio }), ativo, comecar, parar, alternar, depoisDeEnviar, tirarComando, tirarComandoDeFabrica: (texto, idioma) => tirarComando(texto, DE_FABRICA[idioma === 'en' ? 'en' : 'pt']) };
+  window.orqDitado = { estado: () => ({ estado, id, epoca, microfone, revisor, previa: comPrevia, escrevendo, faltaCorrigir: pecas.filter((x) => !x.revisto).length, enviando: !!envio }), ativo, noCartao, terminarNo, comecar: () => comecar(), parar, alternar: () => alternar(), depoisDeEnviar, tirarComando, tirarComandoDeFabrica: (texto, idioma) => tirarComando(texto, DE_FABRICA[idioma === 'en' ? 'en' : 'pt']) };
   pintar();
   // A tela recarregou com o microfone aberto: solta (o texto de partida se perdeu com a tela).
   D.estado().then((r) => { if (r && r.estado && r.estado !== 'parado' && !ativo()) D.largar().catch(() => {}); }).catch(() => {});

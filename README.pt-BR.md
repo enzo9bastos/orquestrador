@@ -189,7 +189,8 @@ há terminal para vigiar.
   Enter. Se você ligar o *Enviar por voz* (vem desligado), terminar a fala com a frase combinada ("enviar
   mensagem", ou outra que você escolher) envia a mensagem, sem a frase; no meio de uma frase ela é só texto. O
   mesmo botão, o atalho ou o Esc param, e ele também para quando você envia a mensagem, sai da aba da conversa ou
-  fica um minuto sem falar. A transcrição roda no computador (faster-whisper, o mesmo motor do modo reunião); o
+  fica um minuto sem falar. As perguntas que o Claude faz têm o próprio microfone, dentro do campo *Outra
+  resposta*: fale e clique em *Responder*. A transcrição roda no computador (faster-whisper, o mesmo motor do modo reunião); o
   áudio não é guardado e nunca sai do computador.
   Qual modelo, e como o texto aparece: com placa NVIDIA, o modelo robusto escreve enquanto você fala. Sem ela,
   o ditado usa o modelo leve, que também escreve enquanto você fala e erra mais; quando o computador tem folga
