@@ -178,3 +178,28 @@ test('recados: o segurado fica em cima, mesmo antigo e com outro projeto filtrad
     assert.match(require('fs').readFileSync(require('path').join(app.casa, '.local/share/orq-app/recados/recados.jsonl'), 'utf8'), /"id":"s1","mudanca":\{"estado":"novo","motivo":null/);
   });
 });
+
+// Pedido de 29/12: recado entre os agentes e o orquestrador não precisa de permissão.
+test('recados: desligar o freio para o orquestrador solta só o que esperava por ele', async (t) => {
+  const ts = Date.now() - 60000, de = { tipo: 'agente', alvo: 'site', nome: 'Agente 1 (site)' };
+  const presos = [
+    { id: 'o1', ts, de, para: { tipo: 'orquestrador' }, tipo: 'aviso', texto: 'para o orquestrador', estado: 'segurado', motivo: 'mais de 30 recados em 10 min' },
+    { id: 'a1', ts: ts + 1, de, para: { tipo: 'agente', alvo: 'api', nome: 'Agente 2 (api)' }, tipo: 'aviso', texto: 'para o outro agente', estado: 'segurado', motivo: 'mais de 30 recados entre esses dois agentes em 10 min' },
+  ];
+  const app = await abrirApp({ config: { raizProjetos: '~/projetos', niveis: 1 },
+    arquivos: { '.local/share/orq-app/recados/recados.jsonl': presos.map((r) => JSON.stringify(r)).join('\n') + '\n', 'projetos/site/leia.md': '', 'projetos/api/leia.md': '' } });
+  t.after(() => app.fechar());
+  await app.esperar("document.querySelectorAll('#recados-segurados-linha .recado').length === 2");
+  await app.avaliar("document.getElementById('config-aba-orquestracao').click()");
+  const cx = "document.querySelector('[data-cfg=freioOrquestrador]')";
+  await app.esperar(`${cx}.checked`, 5000); // ligado de fábrica
+  await app.avaliar(`${cx}.click()`);
+  await app.esperar("[...document.querySelectorAll('#recados-segurados-linha .recado')].map((x) => x.dataset.id).join() === 'a1'", 10000);
+  if (process.env.ORQ_FOTO_FREIO) {
+    await app.avaliar("document.querySelectorAll('.config.popup, .veu').length; document.getElementById('abrir-config')?.click()");
+    await app.espera(500);
+    await app.avaliar(`document.getElementById('config-aba-orquestracao').click(); ${cx}.scrollIntoView({ block: 'center' })`);
+    await app.espera(400);
+    await app.print(process.env.ORQ_FOTO_FREIO);
+  }
+});
