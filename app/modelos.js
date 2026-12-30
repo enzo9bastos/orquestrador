@@ -14,6 +14,8 @@
 //   idDe(chave)   → o id do modelo dela (null = desconhecida)
 //   chaveDe(id)   → a chave de um id (null = desconhecido)
 //   velha()       → a lista precisa ser perguntada de novo?
+//   antigo(versao) → o Claude Code instalado é velho demais para os modelos novos?
+//                     { versao, minima, modelos } ou null
 //   atualizar({ comando, env }) → Promise<boolean>: pergunta ao Claude; true = a lista mudou
 const fs = require('fs');
 const os = require('os');
@@ -36,6 +38,18 @@ const PADRAO = [
   m('claude-opus-5-5', 'claude-opus-5-5', 'Opus 5.5', { antigo: true, rapido: true }),
   m('claude-sonnet-5-5', 'claude-sonnet-5-5', 'Sonnet 5.5', { antigo: true }),
 ];
+
+// O Claude Code só lista os modelos que a versão dele conhece. Os mais novos que o app conhece, e a
+// primeira versão que os traz (conferido em 2026-12-30: a 2.1.352, do canal "stable", ainda para no
+// Opus 5.5; a 2.1.354 já tem). Ao pôr um modelo novo no PADRAO, atualizar aqui também.
+const NOVOS = { minima: '2.1.354', modelos: 'Opus 5.6, Sonnet 5.6' };
+const numeros = (v) => { const x = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || '')); return x ? x.slice(1).map(Number) : null; };
+function antigo(versao) {
+  const a = numeros(versao), b = numeros(NOVOS.minima);
+  if (!a) return null; // versão desconhecida: não acusa ninguém
+  const i = [0, 1, 2].find((k) => a[k] !== b[k]);
+  return i === undefined || a[i] > b[i] ? null : { versao: a.join('.'), ...NOVOS };
+}
 
 // O que o Claude respondeu → a lista do app. Resposta estranha: null (fica a lista que havia).
 function traduzir(models) {
@@ -175,5 +189,6 @@ function catalogo({ arq, padrao, perguntar: pergunta, traduzir: traduz }) {
 
 module.exports = {
   ...catalogo({ arq: ARQ, padrao: PADRAO, perguntar, traduzir }),
+  antigo,
   codex: catalogo({ arq: path.join(path.dirname(ARQ), 'modelos-codex.json'), padrao: PADRAO_CODEX, perguntar: perguntarCodex, traduzir: traduzirCodex }),
 };

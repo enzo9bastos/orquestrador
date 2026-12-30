@@ -49,3 +49,10 @@ test('codex: pergunta a lista ao app-server; o padrão é o da configuração de
   assert.ok(!fs.readFileSync(env.CODEX_FALSO_LOG, 'utf8').includes('thread/start'), 'perguntar não abre conversa');
   assert.strictEqual(modelos.codex.traduzir({ data: [] }), null);
 });
+
+test('Claude Code de versão antiga demais para os modelos novos: diz a versão e a que precisa', () => {
+  const novos = { minima: '2.1.354', modelos: 'Opus 5.6, Sonnet 5.6' };
+  assert.deepStrictEqual(modelos.antigo('2.1.352'), { versao: '2.1.352', ...novos }); // o canal "stable" em 30/12/2026
+  assert.deepStrictEqual(modelos.antigo('2.0.999'), { versao: '2.0.999', ...novos });
+  for (const v of ['2.1.354', '2.1.358', '2.2.0', '3.0.0', '9.9.9', null, '', 'estranha']) assert.strictEqual(modelos.antigo(v), null, String(v));
+});

@@ -503,13 +503,20 @@ ipcMain.handle('conversa:configurar', (_e, id, o) => conversa.configurar(id, o))
 // Lista de modelos (modelos.js): a tela recebe a guardada na hora; passada a validade, o app
 // pergunta de novo ao Claude por trás e avisa se mudou. Nos testes, só com ORQ_MODELOS_SONDA=1.
 const modelos = require('./modelos');
-const listasDeModelos = () => ({ claude: modelos.lista(), codex: modelos.codex.lista() });
+let claudeAntigo = null; // o Claude Code instalado não conhece os modelos novos: { versao, minima, modelos }
+const listasDeModelos = () => ({ claude: modelos.lista(), codex: modelos.codex.lista(), claudeAntigo });
 async function renovarModelos(sempre = false) {
   if (process.env.ORQ_APP_TESTE === '1' && process.env.ORQ_MODELOS_SONDA !== '1') return;
-  await Promise.all([['claude', modelos], ['codex', modelos.codex]].map(async ([ia, m]) => {
+  const verVersao = async () => {
+    const novo = modelos.antigo(await ias.versaoEmUso('claude', conversa.ambienteLimpo(), config.ler().iasCaminhos).catch(() => null));
+    if (JSON.stringify(novo) === JSON.stringify(claudeAntigo)) return;
+    claudeAntigo = novo;
+    enviar('conversa:modelos', listasDeModelos());
+  };
+  await Promise.all([verVersao(), ...[['claude', modelos], ['codex', modelos.codex]].map(async ([ia, m]) => {
     if (!sempre && !m.velha()) return;
     try { if (await m.atualizar({ comando: ias.comando(ia, config.ler().iasCaminhos), env: conversa.ambienteLimpo() })) enviar('conversa:modelos', listasDeModelos()); } catch { /* fica a lista que havia */ }
-  }));
+  })]);
 }
 ipcMain.handle('conversa:modelos', () => { renovarModelos(); return listasDeModelos(); });
 ipcMain.handle('conversa:reiniciar', (_e, id, porque) => conversa.reiniciar(id, porque === 'login' ? 'login' : undefined));

@@ -383,6 +383,13 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 #grupo-subagentes[hidden], .menu-do-modelo .menu-titulo[hidden], .linha-esforco[hidden] { display: none; }
 #grupo-subagentes .menu-titulo { display: block; }
 #modelo-subagentes { width: calc(100% - 12px); margin: 0 6px; }
+.claude-antigo { margin: 2px 2px 8px; padding: 9px 10px; display: grid; gap: 5px; border-radius: var(--r-sm); border: 1px solid color-mix(in srgb, var(--esperando) 45%, transparent); background: color-mix(in srgb, var(--esperando) 10%, transparent); font-size: 12px; line-height: 1.45; color: var(--fg-2); }
+.claude-antigo[hidden] { display: none; }
+.claude-antigo strong { color: var(--fg); }
+.claude-antigo p { margin: 0; }
+.comando-antigo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.comando-antigo code { font: 11.5px var(--mono); color: var(--fg); user-select: text; }
+#botao-modelo.pede-atualizar::after { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--esperando); }
 .menu-outros > .menu-opcoes { max-height: 210px; overflow-y: auto; }
 .menu-outros > summary { list-style: none; cursor: pointer; padding: 6px 8px; border-radius: var(--r-sm); color: var(--fg-3); font-size: 12px; }
 .menu-outros > summary::-webkit-details-marker { display: none; }

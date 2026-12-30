@@ -124,6 +124,13 @@ function comando(id, caminhos) {
   return c ? c.comando : id;
 }
 
+// A versão do que comando() roda (null = não achou ou não respondeu).
+function versaoEmUso(id, env, caminhos) {
+  const c = comando(id, caminhos);
+  const abs = path.isAbsolute(c) ? c : acharNoPath(c, env);
+  return abs ? perguntarVersao(abs, env) : Promise.resolve(null);
+}
+
 // caminhos: { [id]: '/caminho/absoluto' } escolhidos na engrenagem. Com um
 // caminho escolhido e válido, ele é o usado; inválido, o cartão diz o motivo e
 // a detecção volta ao PATH (o mesmo que comando() faz na hora de rodar).
@@ -167,4 +174,4 @@ function efetiva(escolhida, lista) {
   return c && c.suportado && c.encontrado ? c.id : PADRAO;
 }
 
-module.exports = { CANDIDATOS, IDS, PADRAO, listar, efetiva, versaoDe, acharNoPath, comando, caminhoEscolhido, problemaDe, _limpar: () => { cache = null; } };
+module.exports = { CANDIDATOS, IDS, PADRAO, listar, efetiva, versaoDe, acharNoPath, comando, versaoEmUso, caminhoEscolhido, problemaDe, _limpar: () => { cache = null; } };

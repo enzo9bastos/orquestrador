@@ -1564,6 +1564,7 @@
     $('info-pasta').textContent = partes.length > 2 ? `…/${partes.slice(-2).join('/')}` : pasta;
     $('info-pasta').parentElement.title = i.pasta || '';
     $('info-modelo').textContent = nomeModelo(i.modelo);
+    desenharClaudeAntigo(i.motor);
     desenharEsforco(i.esforco);
     infoAtual = i;
     const comRapido = doMotor(i).some((x) => x.rapido && x.id === i.modelo);
@@ -1618,9 +1619,23 @@
     s.blur();
     if (ok === false) { aviso('O modelo dos subagentes não mudou.', 'erro'); s.value = infoAtual.modeloSub || ''; }
   });
+  // O Claude Code instalado é velho demais para os modelos novos (pedido de 30/12): um ponto no
+  // botão do modelo e, no menu, o que falta e como atualizar. No Codex não se aplica.
+  function desenharClaudeAntigo(motor = infoAtual.motor) {
+    const x = motor === 'codex' ? null : catalogos.claudeAntigo;
+    $('claude-antigo').hidden = !x;
+    $('botao-modelo').classList.toggle('pede-atualizar', !!x);
+    if (x) for (const k of ['modelos', 'versao', 'minima']) $(`claude-antigo-${k}`).textContent = x[k];
+  }
+  $('claude-antigo').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-copiar-comando]');
+    if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copiarComando); b.textContent = 'Copiado'; setTimeout(() => { b.textContent = 'Copiar'; }, 1500); } catch { /* sem área de transferência */ }
+  });
   function receberModelos(l) {
     if (!l || !Array.isArray(l.claude) || !Array.isArray(l.codex)) return;
     catalogos = l;
+    desenharClaudeAntigo();
     if (infoAtual.modelo) desenharInfo(infoAtual); else if (!$('menu-modelo').hidden) desenharMenu();
   }
   if (C.modelos) { C.modelos().then(receberModelos).catch(() => {}); C.aoMudarModelos(receberModelos); }
@@ -1640,6 +1655,7 @@
   function montarMenu() {
     const m = infoAtual.modelo || '';
     const codex = infoAtual.motor === 'codex';
+    desenharClaudeAntigo();
     const catalogo = doMotor(infoAtual);
     // A marca segue a escolha; sem escolha (o padrão da conta), o modelo em uso.
     const marcado = (x) => (infoAtual.modeloEscolhido ? x.chave === infoAtual.modeloEscolhido : !!x.id && (m ? x.id === m : !!x.padrao));

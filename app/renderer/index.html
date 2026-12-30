@@ -94,6 +94,15 @@
               <svg class="ico"><use href="#i-estrela"/></svg><span id="info-modelo">—</span><span class="selo-chip selo-rapido" id="selo-rapido" title="Modo rápido ligado: cobrado à parte, em créditos de uso" hidden>rápido</span>
               <span class="divisor"></span><span id="info-esforco" class="esforco"></span><span class="seta">▾</span></button>
             <div id="menu-modelo" class="menu-modelo menu-do-modelo" role="menu" aria-label="Modelo e esforço" hidden>
+              <div id="claude-antigo" class="claude-antigo" hidden>
+                <strong>Atualize o Claude Code</strong>
+                <p><span>Modelos novos que faltam aqui:</span> <span id="claude-antigo-modelos" data-sem-traducao></span>. <span>Sua versão:</span> <span id="claude-antigo-versao" data-sem-traducao></span>. <span>Precisa da</span> <span id="claude-antigo-minima" data-sem-traducao></span> <span>ou mais nova.</span></p>
+                <p>No terminal, rode:</p>
+                <div class="comando-antigo"><code data-sem-traducao>claude update</code><button type="button" class="botao-texto" data-copiar-comando="claude update">Copiar</button></div>
+                <p>Se ele disser que já está em dia, rode:</p>
+                <div class="comando-antigo"><code data-sem-traducao>claude install latest</code><button type="button" class="botao-texto" data-copiar-comando="claude install latest">Copiar</button></div>
+                <p>Depois, feche e abra o app.</p>
+              </div>
               <div class="menu-titulo" id="titulo-modelo">Modelo</div>
               <div class="menu-opcoes" id="opcoes-modelo"></div>
               <div id="outros-modelos"></div>
