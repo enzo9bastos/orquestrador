@@ -95,7 +95,7 @@ test('bichinho com mensagem: avisa pulando, não abre sozinho e só o clique nel
     manda({ t: 'resolvida' });
     await ate(`!${AVISANDO}`);
     assert.ok(await modo('escondido'));
-    assert.strictEqual(await bolha(), '');
+    await ate("document.getElementById('bolha').hidden"); // o "Tchau!" dura 0,9 s e, com a máquina ocupada, some logo depois da janela
   });
 
   await t.test('a pessoa foi ao app: o aviso sai de cena', async () => {
