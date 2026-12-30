@@ -59,9 +59,32 @@
   let colado = true;         // a rolagem acompanha o fim enquanto ninguém subir
 
   caixa.addEventListener('scroll', () => {
-    colado = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 80;
+    colado = ateOFim() < 80;
+    longe = ateOFim();
+    pintarIrAoFim();
   });
   function rolar() { if (colado) caixa.scrollTop = caixa.scrollHeight; }
+  // Botão "ir para o fim" (pedido de 30/12): aparece quando a pessoa sobe na conversa. Se chega
+  // algo enquanto ela lê lá em cima, ele diz "Mensagens novas"; a tela não desce sozinha.
+  const irAoFim = $('ir-ao-fim');
+  const ateOFim = () => caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight;
+  let longe = 0;       // a distância até o fim na última rolagem: se cresce sem rolar, chegou algo embaixo
+  let chegou = false;
+  function pintarIrAoFim() {
+    if (colado) chegou = false;
+    irAoFim.hidden = colado;
+    $('ir-ao-fim-novas').hidden = !chegou;
+  }
+  new MutationObserver(() => {
+    if (!colado) {
+      const agora = ateOFim();
+      if (agora < 80) colado = true; // a conversa encolheu (limpa, trocada): não há para onde descer
+      else if (agora > longe + 4) chegou = true;
+      longe = agora;
+    }
+    pintarIrAoFim();
+  }).observe(caixa, { childList: true, subtree: true, characterData: true });
+  irAoFim.addEventListener('click', () => { colado = true; rolar(); pintarIrAoFim(); entrada.focus({ preventScroll: true }); });
   // Imagem e vídeo crescem quando carregam: quem estava no fim continua no fim (senão o cartão da
   // pergunta que vem depois da imagem sai da vista).
   for (const ev of ['load', 'loadedmetadata']) caixa.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest('.midia-conversa')) rolar(); }, true);

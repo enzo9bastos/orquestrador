@@ -613,6 +613,11 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 /* --- o orquestrador em pessoa (bichinho no canto da conversa) ------------ */
 .mensagens-area { position: relative; flex: 1; min-height: 0; display: flex; }
 .mensagens-area .mensagens { flex: 1; }
+.ir-ao-fim { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 34px; height: 34px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--borda-forte); background: var(--bg-elevado); color: var(--fg-2); font-size: 12.5px; white-space: nowrap; box-shadow: 0 6px 20px rgba(0, 0, 0, .28); }
+.ir-ao-fim[hidden], .ir-ao-fim [hidden] { display: none; }
+.ir-ao-fim .ico { width: 16px; height: 16px; flex: none; }
+.ir-ao-fim:hover { background: var(--painel-hover); color: var(--fg); }
+.ir-ao-fim:has(span:not([hidden])) { padding: 0 14px 0 10px; border-color: var(--claude); color: var(--fg); }
 /* Camada da janela inteira: cada painel é uma sala dele (pet.js). */
 /* Acima do conteúdo, abaixo de qualquer menu, lista ou janelinha (z 20+). */
 .pet-palco { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 15; }
