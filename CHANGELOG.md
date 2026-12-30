@@ -4,6 +4,11 @@ What changed in each version of the app. While the app is in alpha, versions
 follow `0.MINOR.PATCH`: a new feature raises the middle number, a fix raises the
 last one. Each version has a tag (`vX.Y.Z`) and a release with these notes.
 
+## 0.29.12 (2026-12-30)
+
+- Scroll up in a conversation and a button takes you back to the latest message; it says *New messages* when something arrives while you read
+- When the installed Claude Code is too old to offer the newest models (Opus 5.6 and Sonnet 5.6 need 2.1.354), the model button gets a dot and the menu shows your version, the one you need and the commands to update
+
 ## 0.29.11 (2026-12-30)
 
 - New setting *Hold repeated messages to the orchestrator* (on by default). Turn it off and messages from agents to the orchestrator always go straight in, including the ones held now; messages between agents keep the brake
