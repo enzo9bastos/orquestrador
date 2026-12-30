@@ -163,6 +163,7 @@ test('rascunho guardado: Ctrl+S guarda o que está na caixa e traz de volta', as
   await t.test('não age com as Configurações abertas, em outra aba do app nem com o teclado em outro campo', async () => {
     await digitar('fica aqui');
     await app.avaliar("document.getElementById('abrir-config').click()");
+    await app.esperar("!document.getElementById('config').hidden", 5000);
     await ctrlS();
     await app.avaliar("document.getElementById('fechar-config').click()");
     assert.strictEqual(await app.avaliar(CAIXA), 'fica aqui');
@@ -274,6 +275,7 @@ test('escrever a mensagem no editor de texto: Ctrl+G', async (t) => {
     await espera(300);
     assert.strictEqual(await app.avaliar(EDITANDO), false);
     await app.avaliar("document.getElementById('abrir-config').click()");
+    await app.esperar("!document.getElementById('config').hidden", 5000); // a janela lê a configuração antes de aparecer
     await ctrlG();
     await espera(300);
     await app.avaliar("document.getElementById('fechar-config').click()");
@@ -313,6 +315,7 @@ test('os atalhos do rascunho e do editor de texto: Configurações › Atalhos t
   const config = () => JSON.parse(app.ler('.config/orq-app/config.json'));
   const abrirAtalhosDasConfiguracoes = async () => {
     await app.avaliar("document.getElementById('abrir-config').click()");
+    await app.esperar("!document.getElementById('config').hidden", 5000);
     await app.avaliar("document.querySelector('[data-secao-config=\"atalhos\"]').click()");
   };
   const naCaixa = async () => { await app.avaliar("document.getElementById('fechar-config').click()"); await app.avaliar("document.getElementById('entrada').focus()"); };
@@ -437,6 +440,7 @@ test('rascunho e editor de texto em inglês', async (t) => {
   await ctrlG();
   await app.esperar('!window.orqEditorDeTexto.editando()', 4000);
   await app.avaliar("document.getElementById('abrir-config').click()");
+  await app.esperar("!document.getElementById('config').hidden", 5000);
   await app.avaliar("document.querySelector('[data-secao-config=\"atalhos\"]').click()");
   await app.esperar("document.querySelector('[data-atalho-linha=\"rascunho\"] strong').innerText === 'Stash the draft'", 4000);
   assert.strictEqual(await app.avaliar("document.querySelector('[data-atalho-linha=\"editor\"] strong').innerText"), 'Write the message in the text editor');
